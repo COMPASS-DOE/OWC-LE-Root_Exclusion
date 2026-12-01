@@ -1,0 +1,1001 @@
+---
+title: "Roots and CH4 uptake in a riparian forest soil (OWC root exclusion)"
+author: "Roberta Peixoto"
+date: today
+format:
+  html:
+    toc: true
+    number-sections: true
+    embed-resources: true
+  pdf:
+    toc: true
+    number-sections: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+**Central question:** how do roots regulate CH4 uptake in a riparian forest soil?
+
+**Design and framing:** root-exclusion experiment (4 Control ports with roots, 4 Root-free ports
+trenched and lined with a water-permeable mesh) with sap flow measured on oaks. The
+Control minus Root-free difference in soil moisture (SWC) is taken as the root water-uptake
+(transpiration) effect; SWC is the proximate driver of CH4 uptake. A root/rhizosphere disturbance
+effect of trenching cannot be excluded: the leaf-off treatment difference is used as its upper
+bound. Sap flow is used to show that the SWC difference tracks transpiration, not to predict CH4.
+Inference always uses the port as the experimental unit (all 70 ways of assigning 4 of the 8
+ports to Control).
+
+**Order:** site and data (Figs 1-3) -> root effect on SWC (Fig. 4) -> the SWC difference tracks
+transpiration (Fig. 5) -> consequence for CH4 uptake (Fig. 6) -> supplementary checks.
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(lubridate)
+library(arrow)
+library(here)
+library(patchwork)
+theme_set(theme_bw())
+
+# Time zone of all processed tables (logger clocks, EST without daylight saving)
+tz_l <- "Etc/GMT+5"
+
+# Study window (first and last flux measurement) and leaf-on window
+study_start  <- as.POSIXct("2024-04-05 15:00:00", tz = tz_l)
+study_end    <- as.POSIXct("2025-01-14 16:00:00", tz = tz_l)
+win_start    <- as_date(study_start)
+win_end      <- as_date(study_end)
+leafon_start <- as.Date("2024-05-20")
+leafon_end   <- as.Date("2024-10-15")
+
+# Plot settings
+season_dates     <- as.POSIXct(c("2024-06-22", "2024-09-24", "2024-12-22"), tz = tz_l)
+treatment_colors <- c("Control" = "#7AD151FF", "Root-free" = "#440154FF")
+ch4_lab <- bquote(CH[4] ~ "flux" ~ (nmol ~ m^{-2} ~ s^{-1}))
+swc_lab <- bquote("Soil moisture" ~ (m^3 ~ m^{-3}))
+
+# Data-quality thresholds
+tr_floor    <- -0.49   # TR water-level sensor at ~0.50 m: values at or below are censored
+sap_max     <- 0.1     # sap flux at or above this value is a sensor error
+swc_min     <- 0.05    # SWC below this value is a sensor error
+min_obs_day <- 4       # minimum SWC measurements per port and day
+rain_min_mm <- 1       # rain-free day: less than 1 mm
+
+fig_dir <- here("analysis", "figures")
+dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)
+
+# Port randomization test (used in every figure).
+# value = one number per port, in port order 1-8; treat = treatment of each port.
+# Compares the observed Control - Root-free difference with the 70 ways of choosing
+# 4 of the 8 ports as "Control". The smallest possible p is 1/70 = 0.014 (one-sided).
+perm_test <- function(value, treat, alternative = "two.sided") {
+  obs  <- mean(value[treat == "Control"]) - mean(value[treat == "Root-free"])
+  null <- apply(combn(8, 4), 2, function(i) mean(value[i]) - mean(value[-i]))
+  p <- case_when(alternative == "greater" ~ mean(null >= obs - 1e-12),
+                 alternative == "less"    ~ mean(null <= obs + 1e-12),
+                 TRUE                     ~ mean(abs(null) >= abs(obs) - 1e-12))
+  tibble(diff_C_minus_R = obs, p = p)
+}
+```
+
+```{r}
+#| label: read-data
+#| include: false
+# ---- Treatment of each port (Design/port_treatment.csv: PORT, Treat = CTR / REX) ----
+port_treatment <- read_csv(here("Design", "port_treatment.csv"), show_col_types = FALSE) %>%
+  transmute(PORT  = factor(PORT, levels = 1:8),
+            Treat = factor(if_else(Treat %in% c("CTR", "CRT", "Control"), "Control", "Root-free"),
+                           levels = c("Control", "Root-free")))
+
+# ---- Chamber fluxes (processing_flux.R): one row per measurement ----
+# FCH4 in nmol m-2 s-1, FCO2 in umol m-2 s-1, SWC_1 and TS_1 = sensors at 5 cm.
+flux <- read_parquet(here("data", "soil_flux_licor", "processing_outputs", "flux_licor_qc_port.parquet")) %>%
+  mutate(datetime = with_tz(datetime, tz_l),
+         PORT = factor(as.integer(as.character(PORT)), levels = 1:8)) %>%
+  select(-any_of("Treat")) %>%                      # treatment always comes from the Design table
+  left_join(port_treatment, by = "PORT") %>%
+  filter(datetime >= study_start, datetime <= study_end)
+
+# ---- Weather (processing_L2_sensors.R): hourly rain_sum and VPD_hour ----
+wx <- read_parquet(here("data", "L2_sensors", "processing_outputs", "wx_hourly.parquet")) %>%
+  mutate(datetime = with_tz(datetime, tz_l))
+
+# ---- Wells (processing_L2_sensors.R): gwl_median in m relative to the ground ----
+# TR = forest well under the plots; WTE = wetland edge well (used in the SI water-table partition).
+gw <- read_parquet(here("data", "L2_sensors", "processing_outputs", "gw_hourly.parquet")) %>%
+  mutate(datetime = with_tz(datetime, tz_l))
+
+# ---- Sap flux of the TR oaks (processing_sapflow.R): F = Granier sap flux density ----
+sap <- read_parquet(here("data", "sap_flow", "processing_outputs", "sapflow_hourly_sensor.parquet")) %>%
+  filter(Plot == "TR") %>%
+  mutate(datetime = with_tz(datetime, tz_l),
+         F = if_else(is.finite(F) & F < sap_max, F, NA_real_))
+
+# ---- MODIS GPP (8-day composites) and Lake Erie level (processing_external.R) ----
+gpp_8d <- read_csv(here("data", "MODIS_NOAA", "processing_outputs", "modis_gpp_8day.csv"), show_col_types = FALSE)
+lake_d <- read_csv(here("data", "MODIS_NOAA", "processing_outputs", "lake_erie_daily.csv"), show_col_types = FALSE)
+
+# ---- Redox and nutrients (manual CSVs copied into data/) ----
+redox <- read_csv(here("data", "redox", "Redox_root_OWC_2024_all.csv"), show_col_types = FALSE) %>%
+  mutate(Date     = as.Date(Date, format = "%m/%d/%Y"),
+         datetime = as.POSIXct(paste(Date, "12:00:00"), tz = tz_l),
+         Treat    = if_else(Treatment %in% c("CRT", "CTR"), "Control", "Root-free"),
+         depth_f  = factor(depth_cm, levels = c(5, 10, 20))) %>%
+  filter(!is.na(depth_cm), datetime >= study_start, datetime <= study_end)
+nut <- read.csv(here("data", "nutrients", "nutrient_combined.csv"))   # columns Sample.ID, Test, Results
+```
+
+```{r}
+#| label: build-tables
+#| include: false
+# ---- Hourly treatment table: median and IQR of the 4 ports (Figs 2, 3, S2, S3) ----
+flux_hour <- flux %>%
+  group_by(datetime, season, Treat) %>%
+  summarise(FCH4 = median(FCH4, na.rm = TRUE), FCH4_iqr = IQR(FCH4, na.rm = TRUE),
+            FCO2 = median(FCO2, na.rm = TRUE), FCO2_iqr = IQR(FCO2, na.rm = TRUE),
+            SWC  = median(SWC_1, na.rm = TRUE), SWC_iqr = IQR(SWC_1, na.rm = TRUE),
+            TS   = median(TS_1, na.rm = TRUE), .groups = "drop")
+
+# ---- Daily rain (NA on days with fewer than 20 hours of data) and VPD ----
+met_daily <- wx %>%
+  group_by(DATE = as_date(datetime)) %>%
+  summarise(rain = if_else(sum(!is.na(rain_sum)) >= 20, sum(rain_sum, na.rm = TRUE), NA_real_),
+            vpd  = median(VPD_hour, na.rm = TRUE), .groups = "drop")
+
+# ---- Daily wells: TR and WTE; tr_obs = TR above its sensor floor (a real measurement) ----
+wells_daily <- gw %>%
+  filter(Plot %in% c("TR", "WTE")) %>%
+  group_by(DATE = as_date(datetime), Plot) %>%
+  summarise(wl = mean(gwl_median, na.rm = TRUE), .groups = "drop") %>%
+  pivot_wider(names_from = Plot, values_from = wl) %>%
+  mutate(tr_obs = is.finite(TR) & TR > tr_floor)
+
+# ---- Daily sap flux: midday (11-14 h) median per sensor on complete days, then median of sensors ----
+sap_daily <- sap %>%
+  group_by(DATE = as_date(datetime), Sensor_ID) %>%
+  summarise(sap_mid = median(F[hour(datetime) %in% 11:14], na.rm = TRUE),
+            n_hours = sum(is.finite(F)), .groups = "drop") %>%
+  filter(n_hours >= 20, is.finite(sap_mid)) %>%
+  group_by(DATE) %>%
+  summarise(sap_mid = median(sap_mid), .groups = "drop")
+
+# ---- Daily drivers (GPP: each day takes the value of its 8-day composite) ----
+drivers <- tibble(DATE = seq(win_start - 10, win_end, by = "day")) %>%
+  left_join(met_daily, by = "DATE") %>%
+  left_join(wells_daily, by = "DATE") %>%
+  left_join(sap_daily, by = "DATE") %>%
+  left_join(select(gpp_8d, DATE, gpp), by = "DATE") %>%
+  fill(gpp, .direction = "down")
+
+# ---- Daily SWC and CH4 per port ----
+# SWC: drop sensor errors, days with < 4 readings and frozen-soil days (min soil T <= 0 C).
+port_daily <- flux %>%
+  mutate(SWC_1 = if_else(SWC_1 < swc_min, NA_real_, SWC_1)) %>%
+  group_by(DATE = as_date(datetime), PORT, Treat) %>%
+  summarise(swc    = median(SWC_1, na.rm = TRUE),
+            fch4   = median(FCH4, na.rm = TRUE),
+            ts_min = min(TS_1, na.rm = TRUE),
+            n_obs  = sum(is.finite(SWC_1)), .groups = "drop") %>%
+  filter(n_obs >= min_obs_day, !is.finite(ts_min) | ts_min > 0, DATE >= win_start, DATE <= win_end) %>%
+  select(DATE, PORT, Treat, swc, fch4) %>%
+  left_join(drivers, by = "DATE")
+```
+
+# Where was the study done? (Fig. 1)
+
+**What it does:** map of the Old Woman Creek (OWC) site, Lake Erie, Ohio.
+
+```{r}
+#| label: fig1-map
+#| fig-width: 8
+#| fig-height: 5
+sf::sf_use_s2(FALSE)
+usa_map <- sf::st_as_sf(maps::map("state", plot = FALSE, fill = TRUE), crs = 4326)
+owc     <- sf::st_as_sf(data.frame(lon = -82.509, lat = 41.378), coords = c("lon", "lat"), crs = 4326)
+
+Fig_1 <- ggplot() +
+  geom_sf(data = usa_map, fill = "gray75", color = "white") +
+  geom_sf(data = owc, shape = 15, size = 4) +
+  geom_sf_text(data = owc, label = "OWC", nudge_y = -1.5, size = 4, fontface = "bold") +
+  coord_sf(xlim = c(-130, -65), ylim = c(24, 50)) +
+  theme(axis.title = element_blank())
+Fig_1
+ggsave(file.path(fig_dir, "Fig1_map.png"), Fig_1, width = 8, height = 5, dpi = 300, bg = "white")
+```
+
+# How did CH4, CO2, soil moisture, sap flow, water table, redox and rain vary over the study? (Fig. 2)
+
+**What it does:** hourly medians of the 4 ports per treatment (ribbon = IQR across ports), with the
+drivers measured at the site.
+
+```{r}
+#| label: fig2-timeseries
+#| fig-width: 14
+#| fig-height: 20
+x_scale      <- scale_x_datetime(limits = c(study_start, study_end), date_breaks = "1 month", date_labels = "%b")
+season_lines <- geom_vline(xintercept = season_dates, linetype = "dashed", colour = "darkgray")
+no_x         <- theme(axis.text.x = element_blank())
+# Middle of each season block (between the dashed lines), for the season names on panel a
+season_mid <- as.POSIXct(c("2024-05-14", "2024-08-08", "2024-11-07", "2025-01-03"), tz = tz_l)
+
+# a: CH4 flux (zoomed: a few hourly medians reach > 1000 and hide the pattern)
+p2a <- ggplot(flux_hour, aes(datetime, FCH4, colour = Treat, fill = Treat)) +
+  geom_ribbon(aes(ymin = FCH4 - FCH4_iqr, ymax = FCH4 + FCH4_iqr), alpha = 0.2, colour = NA) +
+  geom_point(size = 0.5) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "darkgray") +
+  annotate("text", x = season_mid, y = 9, label = c("Spring", "Summer", "Fall", "Winter"), size = 6) +
+  season_lines + x_scale + no_x +
+  coord_cartesian(ylim = c(-5, 10)) +
+  labs(x = NULL, y = bquote(atop(CH[4] ~ "flux", (nmol ~ m^{-2} ~ s^{-1}))), colour = NULL, fill = NULL)
+
+# b: CO2 flux
+p2b <- ggplot(flux_hour, aes(datetime, FCO2, colour = Treat, fill = Treat)) +
+  geom_ribbon(aes(ymin = FCO2 - FCO2_iqr, ymax = FCO2 + FCO2_iqr), alpha = 0.2, colour = NA) +
+  geom_point(size = 0.5) +
+  season_lines + x_scale + no_x +
+  labs(x = NULL, y = bquote(atop(CO[2] ~ "flux", (mu * mol ~ m^{-2} ~ s^{-1}))), colour = NULL, fill = NULL)
+
+# c: soil moisture (no ribbon: the treatment medians already show the spread)
+p2c <- ggplot(flux_hour, aes(datetime, SWC, colour = Treat)) +
+  geom_point(size = 0.5) +
+  season_lines + x_scale + no_x +
+  coord_cartesian(ylim = c(0, 0.8)) +
+  labs(x = NULL, y = bquote(atop("Soil moisture", (m^3 ~ m^{-3}))), colour = NULL)
+
+# d: sap flux, midday (11-14 h) median of the sensors, ribbon = +/- SD across sensors, GAM smooth
+sap_midday <- sap %>%
+  filter(hour(datetime) %in% 11:14, datetime >= study_start, datetime <= study_end) %>%
+  group_by(datetime) %>%
+  summarise(F_med = median(F, na.rm = TRUE), F_sd = sd(F, na.rm = TRUE), .groups = "drop") %>%
+  filter(is.finite(F_med))
+p2d <- ggplot(sap_midday, aes(datetime, F_med)) +
+  geom_ribbon(aes(ymin = F_med - F_sd, ymax = F_med + F_sd), fill = "#7AD151FF", alpha = 0.2) +
+  geom_point(colour = "#7AD151FF", size = 0.8) +
+  geom_smooth(method = "gam", formula = y ~ s(x, k = 10), colour = "#3B7A1F", fill = "#7AD151FF") +
+  season_lines + x_scale + no_x +
+  labs(x = NULL, y = bquote(atop("Sap flux", (cm^3 ~ cm^{-2} ~ s^{-1}))))
+
+# e: TR water table (values at -49 cm = sensor floor, water at or below)
+p2e <- gw %>%
+  filter(Plot == "TR", datetime >= study_start, datetime <= study_end) %>%
+  ggplot(aes(datetime, gwl_median * 100)) +
+  geom_point(size = 0.4) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "darkgray") +
+  season_lines + x_scale + no_x +
+  labs(x = NULL, y = "Water table\n(cm)")
+
+# f: redox (manual, three depths)
+p2f <- ggplot(redox, aes(datetime, redox_mV + 200, colour = Treat)) +
+  geom_point(aes(shape = depth_f), alpha = 0.6, size = 2.5) +
+  geom_smooth(method = "loess", formula = y ~ x, se = FALSE) +
+  season_lines + x_scale + no_x +
+  guides(colour = "none") +
+  labs(x = NULL, y = "Redox\n(mV)", shape = "Depth (cm)")
+
+# g: daily rain
+p2g <- met_daily %>%
+  filter(DATE >= win_start, DATE <= win_end) %>%
+  ggplot(aes(as.POSIXct(DATE, tz = tz_l), rain)) +
+  geom_col(fill = "black") +
+  season_lines + x_scale +
+  labs(x = NULL, y = "Rain\n(mm d-1)")
+
+# Panel letters "a)" ... "g)" on top of each panel; y titles on the left axis
+Fig_2 <- p2a / p2b / p2c / p2d / p2e / p2f / p2g +
+  plot_layout(guides = "collect") +
+  plot_annotation(tag_levels = "a", tag_suffix = ")") &
+  scale_colour_manual(values = treatment_colors,                                  # big, opaque legend keys
+                      guide = guide_legend(override.aes = list(size = 5, alpha = 1, shape = 16, linetype = 0))) &
+  scale_fill_manual(values = treatment_colors, guide = "none") &
+  theme(panel.grid = element_blank(), text = element_text(size = 14), legend.position = "top")
+Fig_2
+ggsave(file.path(fig_dir, "Fig2_timeseries.png"), Fig_2, width = 14, height = 20, dpi = 300, bg = "white")
+```
+
+# Do soil moisture and CH4 flux differ between Control and Root-free plots in each season? (Fig. 3)
+
+**What it does:** documents treatment–control differences in SWC and CH4 per season, without attributing them to a mechanism
+**How:** Results documents differences between control and treatment plots -> hourly treatment medians per season; paired Wilcoxon test on hours measured in both treatments.
+
+```{r}
+#| label: fig3-season-boxplot
+#| fig-width: 14
+#| fig-height: 8
+# Long table: one row per hour, season, variable and treatment
+season_long <- flux_hour %>%
+  select(datetime, season, Treat, `CH4 flux (nmol m-2 s-1)` = FCH4, `Soil moisture (m3 m-3)` = SWC) %>%
+  pivot_longer(c(`CH4 flux (nmol m-2 s-1)`, `Soil moisture (m3 m-3)`), names_to = "var") %>%
+  mutate(season = factor(season, levels = c("Spring", "Summer", "Fall", "Winter")))
+
+# Paired Wilcoxon per season and variable (only hours with both treatments)
+season_p <- season_long %>%
+  pivot_wider(names_from = Treat, values_from = value) %>%
+  filter(is.finite(Control), is.finite(`Root-free`)) %>%
+  group_by(season, var) %>%
+  summarise(p = wilcox.test(Control, `Root-free`, paired = TRUE)$p.value, .groups = "drop") %>%
+  mutate(label = paste0("p = ", signif(p, 2)))
+
+# One row of boxplots per variable; CH4 is zoomed to the box range (it has long tails)
+p3_ch4 <- season_long %>% filter(var == "CH4 flux (nmol m-2 s-1)") %>%
+  ggplot(aes(Treat, value, fill = Treat)) +
+  geom_boxplot(outlier.shape = NA) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "darkgray") +
+  geom_text(data = filter(season_p, var == "CH4 flux (nmol m-2 s-1)"),
+            aes(x = 1.5, y = 1.8, label = label), inherit.aes = FALSE) +
+  facet_wrap(~ season, nrow = 1) +
+  coord_cartesian(ylim = c(-3, 2)) +
+  labs(x = NULL, y = ch4_lab)
+p3_swc <- season_long %>% filter(var == "Soil moisture (m3 m-3)") %>%
+  ggplot(aes(Treat, value, fill = Treat)) +
+  geom_boxplot(outlier.shape = NA) +
+  geom_text(data = filter(season_p, var == "Soil moisture (m3 m-3)"),
+            aes(x = 1.5, y = 0.12, label = label), inherit.aes = FALSE) +
+  facet_wrap(~ season, nrow = 1) +
+  coord_cartesian(ylim = c(0.1, 0.65)) +
+  labs(x = NULL, y = swc_lab)
+Fig_3 <- p3_ch4 / p3_swc + plot_annotation(tag_levels = "a") &
+  scale_fill_manual(values = treatment_colors) &
+  theme(legend.position = "none", panel.grid = element_blank(), text = element_text(size = 14))
+Fig_3
+ggsave(file.path(fig_dir, "Fig3_season_boxplot.png"), Fig_3, width = 14, height = 8, dpi = 300, bg = "white")
+```
+
+# Root effect on soil moisture: do roots dry the soil and couple it to the water table? (Fig. 4)
+
+**What it does:** treats the Control − Root-free SWC difference as the root water uptake effect, the proximate effect of the treatment. The leaf-off difference is used as an upper bound for the trenching/rhizosphere disturbance artifact, which is not expected to vary with canopy activity.
+**How:**compares Control and Root-free ports in (a) how strongly SWC follows the TR water
+table and (b-c) how fast the soil dries on rain-free days in leaf-off vs leaf-on; the Control minus
+Root-free difference is the root water-uptake effect, and the leaf-off difference is the upper
+bound of any trenching (disturbance) artifact.
+
+```{r}
+#| label: fig4-root-effect-swc
+#| fig-width: 17
+#| fig-height: 5.5
+# ---- a. Coupling of SWC to the water table: one slope per port ----
+# Only days with the TR water table measured (above the sensor floor, no gap filling).
+# H1a (a priori, one-sided): with roots, SWC follows the water table more strongly.
+port_slopes <- port_daily %>%
+  group_by(PORT, Treat) %>%
+  summarise(b_swc_wt  = coef(lm(swc[tr_obs]  ~ TR[tr_obs]))[[2]],    # m3 m-3 per m of water table
+            b_ch4_wt  = coef(lm(fch4[tr_obs] ~ TR[tr_obs]))[[2]],    # nmol m-2 s-1 per m (Fig. S1)
+            b_ch4_swc = coef(lm(fch4 ~ swc))[[2]],                   # nmol m-2 s-1 per m3 m-3 (Fig. S1, all days)
+            .groups = "drop") %>%
+  arrange(PORT)
+test_swc_wt <- perm_test(port_slopes$b_swc_wt, port_slopes$Treat, "greater")
+
+# Daily treatment medians, for plotting only
+trt_daily <- port_daily %>%
+  group_by(DATE, Treat, TR, tr_obs) %>%
+  summarise(swc = median(swc, na.rm = TRUE), fch4 = median(fch4, na.rm = TRUE), .groups = "drop")
+wt_lab <- "TR water table (cm, relative to the ground)"
+
+p4a <- ggplot(filter(trt_daily, tr_obs), aes(TR * 100, swc, colour = Treat, fill = Treat)) +
+  geom_point(alpha = 0.5) + geom_smooth(method = "lm", formula = y ~ x, alpha = 0.2) +
+  scale_fill_manual(values = treatment_colors, guide = "none") +
+  labs(x = wt_lab, y = swc_lab,
+       subtitle = sprintf("C - R slope = %.2f per m, p = %.3f", test_swc_wt$diff_C_minus_R, test_swc_wt$p))
+
+# ---- b-c. Drying on rain-free days, leaf-off vs leaf-on (difference in differences) ----
+# Root-free soil loses water by evaporation + drainage; Control loses the same plus root uptake.
+# Leaf-off C - R difference = baseline (includes any trenching artefact); the extra leaf-on drying
+# in Control is attributed to root water uptake by transpiring plants.
+layer_m <- 0.10   # soil layer represented by the 5 cm sensor (m): assumption, only to express mm d-1
+
+# Rain-free days: less than 1 mm today and yesterday
+dry_dates <- drivers %>% filter(rain < rain_min_mm, lag(rain) < rain_min_mm) %>% pull(DATE)
+
+# Day-to-day SWC change per port (consecutive days only), on rain-free days
+dswc_port <- port_daily %>%
+  arrange(PORT, DATE) %>%
+  group_by(PORT) %>%
+  mutate(dswc = if_else(DATE - lag(DATE) == 1, swc - lag(swc), NA_real_)) %>%
+  ungroup() %>%
+  filter(is.finite(dswc), DATE %in% dry_dates) %>%
+  mutate(leaf = if_else(DATE >= leafon_start & DATE <= leafon_end, "leaf-on", "leaf-off"))
+
+# Mean drying per port and leaf period, then leaf-on minus leaf-off
+did_port <- dswc_port %>%
+  group_by(PORT, Treat, leaf) %>%
+  summarise(mean_dswc = mean(dswc), .groups = "drop")
+did_wide <- did_port %>%
+  pivot_wider(names_from = leaf, values_from = mean_dswc) %>%
+  mutate(did = `leaf-on` - `leaf-off`) %>%
+  arrange(PORT)
+test_leafoff <- perm_test(did_wide$`leaf-off`, did_wide$Treat, "two.sided")   # baseline / artefact
+test_did     <- perm_test(did_wide$did, did_wide$Treat, "less")               # Control more negative
+extra_uptake_mm_d <- -test_did$diff_C_minus_R * layer_m * 1000
+
+p4b <- ggplot(did_port, aes(leaf, mean_dswc, group = PORT, colour = Treat)) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "grey60") +
+  geom_line(linewidth = 0.8) + geom_point(size = 3) +
+  guides(colour = "none") +
+  labs(x = NULL, y = bquote("Dry-day" ~ Delta * "SWC" ~ (m^3 ~ m^{-3} ~ d^{-1})),
+       subtitle = sprintf("Leaf-off C - R = %.4f, p = %.2f", test_leafoff$diff_C_minus_R, test_leafoff$p))
+p4c <- ggplot(did_wide, aes(reorder(PORT, did), did, fill = Treat)) +
+  geom_col() + geom_hline(yintercept = 0, colour = "grey40") +
+  scale_fill_manual(values = treatment_colors, guide = "none") +
+  labs(x = "Port", y = bquote("Leaf-on minus leaf-off" ~ (m^3 ~ m^{-3} ~ d^{-1})),
+       subtitle = sprintf("C - R = %.4f (~%.1f mm d-1), p = %.3f",
+                          test_did$diff_C_minus_R, extra_uptake_mm_d, test_did$p))
+
+Fig_4 <- p4a + p4b + p4c + plot_layout(widths = c(1.3, 1, 1), guides = "collect") +
+  plot_annotation(tag_levels = "a") &
+  scale_colour_manual(values = treatment_colors) & labs(colour = NULL) &
+  theme(legend.position = "top", panel.grid = element_blank(), text = element_text(size = 14))
+Fig_4
+ggsave(file.path(fig_dir, "Fig4_root_effect_swc.png"), Fig_4, width = 17, height = 5.5, dpi = 300, bg = "white")
+```
+
+# Does the SWC difference reflect transpiration? (Fig. 5)
+
+**What it does:** for each port, a regression of the daily SWC change (today minus yesterday) on
+sap flux, where sap flux is the mean of the midday sap flux of the 3 previous days (today
+excluded). Two covariates enter the same regression: rain of the day (wets the soil) and SWC of
+the previous day (a wetter soil loses water faster), so the sap effect is the drying not explained
+by rain or by how wet the soil already was. All variables are standardised within port. If the
+root effect on SWC is transpiration-driven, sap flux should dry the soil only in Control ports.
+Sap flux validates SWC as the transpiration signal; it is not used to predict CH4.
+
+```{r}
+#| label: fig5-swc-tracks-sap
+#| fig-width: 6
+#| fig-height: 5
+# Mediation model per port (standardised within port), sap flux averaged over the previous k days:
+#   a  = sap -> dSWC                       (main figure: does SWC track transpiration?)
+#   b  = dSWC -> dCH4, given sap           (SI, Fig. S6)
+#   cp = direct sap -> dCH4                (SI, Fig. S6)
+#   ab = indirect sap -> SWC -> CH4 (a x b) (SI, Fig. S6)
+# Main window k = 3 days; k = 1-7 is the sensitivity analysis (Table S2).
+med_base <- port_daily %>%
+  arrange(PORT, DATE) %>%
+  group_by(PORT) %>%
+  mutate(consec   = DATE - lag(DATE) == 1,
+         dswc     = if_else(consec, swc  - lag(swc),  NA_real_),
+         dch4     = if_else(consec, fch4 - lag(fch4), NA_real_),
+         swc_prev = lag(swc)) %>%
+  ungroup()
+
+med_ports <- tibble()
+for (k in 1:7) {
+  med_k <- med_base %>%
+    group_by(PORT) %>%
+    mutate(sap_prev = zoo::rollmeanr(lag(sap_mid), k, fill = NA)) %>%   # mean sap of the previous k days
+    filter(is.finite(dch4), is.finite(dswc), is.finite(sap_prev), is.finite(swc_prev), is.finite(rain)) %>%
+    mutate(across(c(dch4, dswc, sap_prev, swc_prev, rain), ~ as.numeric(scale(.x)))) %>%
+    group_by(PORT, Treat) %>%
+    summarise(a  = coef(lm(dswc ~ sap_prev + swc_prev + rain))[["sap_prev"]],
+              b  = coef(lm(dch4 ~ dswc + sap_prev + swc_prev + rain))[["dswc"]],
+              cp = coef(lm(dch4 ~ dswc + sap_prev + swc_prev + rain))[["sap_prev"]],
+              n_days = n(), .groups = "drop") %>%
+    mutate(ab = a * b, k = k) %>%
+    arrange(PORT)
+  med_ports <- bind_rows(med_ports, med_k)
+}
+
+# Control - Root-free test of each path, for every window (two-sided)
+med_tbl <- med_ports %>%
+  pivot_longer(c(a, b, cp, ab), names_to = "path", values_to = "est") %>%
+  group_by(k, path) %>%
+  summarise(mean_C = mean(est[Treat == "Control"]), mean_R = mean(est[Treat == "Root-free"]),
+            perm_test(est, Treat), .groups = "drop")
+test_a <- med_tbl %>% filter(k == 3, path == "a")
+
+Fig_5 <- med_ports %>% filter(k == 3) %>%
+  ggplot(aes(Treat, a, colour = Treat)) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "grey60") +
+  geom_jitter(width = 0.08, size = 3, alpha = 0.8) +
+  stat_summary(fun = mean, geom = "crossbar", width = 0.4, linewidth = 0.4) +
+  scale_colour_manual(values = treatment_colors, guide = "none") +
+  labs(x = NULL, y = bquote("Effect of sap flux (prev. 3 d) on daily" ~ Delta * "SWC (SD units)"),
+       subtitle = sprintf("C - R = %.2f, p = %.3f", test_a$diff_C_minus_R, test_a$p)) +
+  theme(panel.grid = element_blank(), text = element_text(size = 13))
+Fig_5
+ggsave(file.path(fig_dir, "Fig5_swc_tracks_sap.png"), Fig_5, width = 6, height = 5, dpi = 300, bg = "white")
+```
+
+# Consequence for CH4: do roots keep the soil longer in the moisture range where CH4 is taken up? (Fig. 6)
+
+**What it does:** (a) pools the daily CH4 and SWC of all 8 ports, without separating treatments,
+and finds the SWC below which the soil takes up CH4 (zero crossing of a linear CH4 ~ SWC fit).
+Pooling is justified because the CH4 ~ SWC slope does not differ between treatments (Fig. S1b):
+roots do not change how CH4 responds to SWC (sensitivity), only how dry the soil gets.
+(b) % of days each port spends below that threshold (exposure to uptake conditions).
+(c) splits the treatment difference in mean CH4 into two parts using one common CH4 ~ SWC curve:
+"exposure" = the CH4 each port would have from its own SWC record alone, and "response" = what
+is left (flux differences at the same SWC). If roots act on CH4 only through SWC, the treatment
+difference sits in exposure and response is ~0.
+
+```{r}
+#| label: fig6-uptake-threshold-exposure
+#| fig-width: 17
+#| fig-height: 5.5
+# H1c: the root effect on CH4 is a SWC effect: roots do not change the CH4 response to SWC
+# (similar CH4 ~ SWC slope, Fig. S1b); they extend drying, so Control spends more time in the
+# SWC range where CH4 is taken up (exposure, not sensitivity). All days in the window.
+d_all <- port_daily %>% filter(is.finite(swc), is.finite(fch4))
+
+# ---- Step 1: SWC threshold where CH4 switches from emission to uptake ----
+# Zero crossing of a pooled linear fit below swc_cap (excludes the emission peak near 0.55).
+swc_cap <- 0.50
+d_fit   <- d_all %>% filter(swc < swc_cap)
+m0      <- lm(fch4 ~ swc, data = d_fit)
+thr     <- -coef(m0)[[1]] / coef(m0)[[2]]
+
+# 95% CI by resampling whole ports (port = experimental unit)
+set.seed(1)
+boot_thr <- replicate(999, {
+  ports_b <- sample(unique(d_fit$PORT), replace = TRUE)
+  d_b     <- bind_rows(lapply(ports_b, function(p) d_fit[d_fit$PORT == p, ]))
+  cf      <- coef(lm(fch4 ~ swc, data = d_b))
+  -cf[[1]] / cf[[2]]
+})
+ci_thr <- quantile(boot_thr, c(0.025, 0.975), na.rm = TRUE)
+
+# ---- Step 2: exposure = % of days each port spends below the threshold ----
+exposure <- port_daily %>%
+  filter(is.finite(swc)) %>%
+  group_by(PORT, Treat) %>%
+  summarise(frac_below = mean(swc < thr), .groups = "drop") %>%
+  arrange(PORT)
+test_exposure <- perm_test(exposure$frac_below, exposure$Treat, "greater")
+
+# ---- Step 3: counterfactual decomposition with one common CH4-SWC curve (GAM) ----
+# Per port: observed mean CH4 = exposure (CH4 predicted from its own SWC record) + response (residual).
+m_common <- mgcv::gam(fch4 ~ s(swc, k = 6), data = d_all)
+d_all$fch4_pred <- predict(m_common, d_all)
+decomp <- d_all %>%
+  group_by(PORT, Treat) %>%
+  summarise(Observed = mean(fch4), Exposure = mean(fch4_pred), Response = mean(fch4 - fch4_pred),
+            .groups = "drop") %>%
+  arrange(PORT)
+p_obs  <- perm_test(decomp$Observed, decomp$Treat)$p
+p_expo <- perm_test(decomp$Exposure, decomp$Treat)$p
+p_resp <- perm_test(decomp$Response, decomp$Treat)$p
+
+p6a <- ggplot(d_all, aes(swc, fch4, colour = Treat)) +
+  annotate("rect", xmin = ci_thr[1], xmax = ci_thr[2], ymin = -Inf, ymax = Inf, alpha = 0.15) +
+  geom_point(alpha = 0.4, size = 1.2) +
+  geom_hline(yintercept = 0, linetype = 2) +
+  geom_vline(xintercept = thr) +
+  geom_abline(intercept = coef(m0)[[1]], slope = coef(m0)[[2]]) +
+  coord_cartesian(ylim = c(-4, 6)) +
+  labs(x = swc_lab, y = ch4_lab,
+       subtitle = sprintf("Uptake below SWC = %.2f (95%% CI %.2f-%.2f)", thr, ci_thr[1], ci_thr[2]))
+p6b <- ggplot(exposure, aes(Treat, frac_below * 100, colour = Treat)) +
+  geom_point(size = 3, position = position_jitter(width = 0.08, seed = 1)) +
+  stat_summary(fun = mean, geom = "crossbar", width = 0.4) +
+  guides(colour = "none") +
+  labs(x = NULL, y = "Days below threshold (%)",
+       subtitle = sprintf("C - R = %.0f pp, p = %.3f", test_exposure$diff_C_minus_R * 100, test_exposure$p))
+p6c <- decomp %>%
+  pivot_longer(c(Observed, Exposure, Response), names_to = "part", values_to = "fch4") %>%
+  mutate(part = factor(part, levels = c("Observed", "Exposure", "Response"),
+                       labels = c(sprintf("Observed\np = %.3f", p_obs),
+                                  sprintf("Exposure\n(SWC range)\np = %.3f", p_expo),
+                                  sprintf("Response\n(residual)\np = %.3f", p_resp)))) %>%
+  ggplot(aes(part, fch4, colour = Treat)) +
+  geom_hline(yintercept = 0, linetype = 2) +
+  geom_point(size = 3, position = position_dodge(width = 0.5)) +
+  guides(colour = "none") +
+  labs(x = NULL, y = bquote("Mean" ~ CH[4] ~ "flux" ~ (nmol ~ m^{-2} ~ s^{-1})))
+
+Fig_6 <- p6a + p6b + p6c + plot_layout(widths = c(2, 0.8, 1.4), guides = "collect") +
+  plot_annotation(tag_levels = "a") &
+  scale_colour_manual(values = treatment_colors,                                  # big, opaque legend keys
+                      guide = guide_legend(override.aes = list(size = 5, alpha = 1, shape = 16, linetype = 0))) &
+  scale_fill_manual(values = treatment_colors, guide = "none") & labs(colour = NULL) &
+  theme(legend.position = "top", panel.grid = element_blank(), text = element_text(size = 14))
+Fig_6
+ggsave(file.path(fig_dir, "Fig6_uptake_threshold_exposure.png"), Fig_6, width = 17, height = 5.5, dpi = 300, bg = "white")
+```
+
+# How much CH4 did each treatment take up over the study? (Fig. 7)
+
+**What it does:** reports the treatment difference in cumulative CH4 as an outcome of the root exclusion, without partitioning it into transpiration and other effects.
+**How:** cumulative sum of the hourly CH4 flux per treatment over the study window, after
+gap filling (gaps < 24 h by linear interpolation, longer gaps by the monthly median of the
+treatment; gap filling shown in Fig. S2).
+
+```{r}
+#| label: fig7-cumulative
+#| fig-width: 14
+#| fig-height: 6
+# Hourly treatment medians in nmol m-2 h-1 (x 3600), on a complete hourly grid
+ch4_gf <- expand_grid(Treat = factor(c("Control", "Root-free"), levels = c("Control", "Root-free")),
+                      datetime = seq(study_start, study_end, by = "1 hour")) %>%
+  left_join(flux_hour %>% filter(abs(FCH4) < 250) %>% transmute(Treat, datetime, obs = FCH4 * 3600),
+            by = c("Treat", "datetime")) %>%
+  group_by(Treat) %>%
+  mutate(linear = zoo::na.approx(obs, x = as.numeric(datetime), maxgap = 23, na.rm = FALSE)) %>%
+  group_by(Treat, month = month(datetime)) %>%
+  mutate(monthly = median(obs, na.rm = TRUE)) %>%
+  ungroup() %>%
+  mutate(filled   = coalesce(linear, monthly),
+         gap_type = case_when(!is.na(obs) ~ "Observed", !is.na(linear) ~ "Linear interpolation", TRUE ~ "Monthly median")) %>%
+  group_by(Treat) %>%
+  mutate(cum_g_m2 = cumsum(replace_na(filled, 0)) * 16 * 1e-9) %>%    # nmol -> g CH4 (16 g mol-1)
+  ungroup()
+
+totals <- ch4_gf %>% group_by(Treat) %>% summarise(total = last(cum_g_m2))
+season_mid <- as.POSIXct(c("2024-05-14", "2024-08-08", "2024-11-07", "2025-01-03"), tz = tz_l)
+
+Fig_7 <- ggplot(ch4_gf, aes(datetime, cum_g_m2, colour = Treat, fill = Treat)) +
+  geom_area(alpha = 0.2, position = "identity", linewidth = 0.4) +     # shaded area down to zero
+  geom_line(linewidth = 1) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "darkgray") +
+  geom_vline(xintercept = season_dates, linetype = "dashed", colour = "darkgray") +
+  annotate("text", x = season_mid, y = Inf, vjust = 1.5, label = c("Spring", "Summer", "Fall", "Winter"), size = 6) +
+  scale_colour_manual(values = treatment_colors) + scale_fill_manual(values = treatment_colors) +
+  scale_x_datetime(limits = c(study_start, study_end), date_breaks = "1 month", date_labels = "%b") +
+  labs(x = NULL, y = bquote(atop("Cumulative" ~ CH[4] ~ "flux", (g ~ CH[4] ~ m^{-2}))), colour = NULL, fill = NULL,
+       subtitle = sprintf("Total: Control %.2f, Root-free %.2f g CH4 m-2", totals$total[1], totals$total[2])) +
+  theme(panel.grid = element_blank(), text = element_text(size = 16), legend.position = "top")
+Fig_7
+ggsave(file.path(fig_dir, "Fig7_cumulative_ch4.png"), Fig_7, width = 14, height = 6, dpi = 300, bg = "white")
+```
+
+# Supplementary material
+
+## Does CH4 follow the water table, and does it respond to SWC in the same way in both treatments? (Fig. S1)
+
+**What it does:** tests whether trenching changed the biological response of CH4 to moisture (a possible artefact of root decay or disturbance). Similar slopes indicate it did not.
+**How:**same per-port slope test as Fig. 4a for CH4 vs water table (measured days) and
+CH4 vs SWC (all days); a similar CH4 ~ SWC slope means roots act on CH4 through SWC.
+
+```{r}
+#| label: figS1-ch4-coupling
+#| fig-width: 12
+#| fig-height: 5.5
+test_ch4_wt  <- perm_test(port_slopes$b_ch4_wt,  port_slopes$Treat, "two.sided")
+test_ch4_swc <- perm_test(port_slopes$b_ch4_swc, port_slopes$Treat, "two.sided")
+
+pS1a <- ggplot(filter(trt_daily, tr_obs), aes(TR * 100, fch4, colour = Treat, fill = Treat)) +
+  geom_point(alpha = 0.5) + geom_smooth(method = "lm", formula = y ~ x, alpha = 0.2) +
+  labs(x = wt_lab, y = ch4_lab,
+       subtitle = sprintf("C - R slope = %.2f per m, p = %.3f", test_ch4_wt$diff_C_minus_R, test_ch4_wt$p))
+pS1b <- ggplot(trt_daily, aes(swc, fch4, colour = Treat, fill = Treat)) +
+  geom_point(alpha = 0.5) + geom_smooth(method = "lm", formula = y ~ x, alpha = 0.2) +
+  labs(x = swc_lab, y = ch4_lab,
+       subtitle = sprintf("C - R slope = %.2f per m3 m-3, p = %.3f", test_ch4_swc$diff_C_minus_R, test_ch4_swc$p))
+Fig_S1 <- pS1a + pS1b + plot_layout(guides = "collect") + plot_annotation(tag_levels = "a") &
+  scale_colour_manual(values = treatment_colors) & scale_fill_manual(values = treatment_colors) &
+  labs(colour = NULL, fill = NULL) &
+  theme(legend.position = "top", panel.grid = element_blank(), text = element_text(size = 14))
+Fig_S1
+ggsave(file.path(fig_dir, "FigS1_ch4_coupling.png"), Fig_S1, width = 12, height = 5.5, dpi = 300, bg = "white")
+```
+
+## How was the hourly CH4 flux gap filled? (Fig. S2)
+
+**What it does:** shows observed hourly treatment medians and the filled hours (linear
+interpolation for gaps < 24 h, monthly median for longer gaps) used in Fig. 7.
+
+```{r}
+#| label: figS2-gapfill
+#| fig-width: 14
+#| fig-height: 7
+Fig_S2 <- ggplot(ch4_gf, aes(datetime, filled, colour = gap_type)) +
+  geom_point(size = 0.4) +
+  facet_wrap(~ Treat, ncol = 1) +
+  geom_vline(xintercept = season_dates, linetype = "dashed", colour = "darkgray") +
+  scale_colour_manual(values = c(Observed = "black", `Linear interpolation` = "red", `Monthly median` = "blue"),guide = guide_legend(override.aes = list(size = 5, alpha = 1, shape = 16, linetype = 0))) +
+  scale_x_datetime(limits = c(study_start, study_end), date_breaks = "1 month", date_labels = "%b") +
+  coord_cartesian(ylim = c(-20000, 20000)) +
+  labs(x = NULL, y = bquote(CH[4] ~ "flux" ~ (nmol ~ m^{-2} ~ h^{-1})), colour = NULL) +
+  theme(panel.grid = element_blank(), legend.position = "top", strip.text = element_text(size = 13))
+Fig_S2
+ggsave(file.path(fig_dir, "FigS2_ch4_gapfill.png"), Fig_S2, width = 14, height = 7, dpi = 300, bg = "white")
+```
+
+## Do roots act on SWC and CH4 within the day? (Fig. S3)
+
+**What it does:** hour-of-day median of CH4, SWC and soil temperature per treatment and of sap flux,
+July to October. If roots acted within the day, Control SWC and CH4 would follow sap flux.
+
+
+```{r}
+#| label: figS3-diel
+#| fig-width: 14
+#| fig-height: 12
+month_levels <- c("July", "August", "September", "October")
+
+# Hour-of-day medians per month and treatment
+diel_trt <- flux_hour %>%
+  mutate(month = factor(as.character(month(datetime, label = TRUE, abbr = FALSE, locale = "C")), levels = month_levels),
+         hour  = hour(datetime)) %>%
+  filter(!is.na(month)) %>%
+  group_by(month, hour, Treat) %>%
+  summarise(FCH4 = median(FCH4, na.rm = TRUE), SWC = median(SWC, na.rm = TRUE), TS = median(TS, na.rm = TRUE),
+            .groups = "drop")
+diel_sap <- sap %>%
+  filter(datetime >= study_start, datetime <= study_end) %>%
+  mutate(month = factor(as.character(month(datetime, label = TRUE, abbr = FALSE, locale = "C")), levels = month_levels),
+         hour  = hour(datetime)) %>%
+  filter(!is.na(month)) %>%
+  group_by(month, hour) %>%
+  summarise(F = median(F, na.rm = TRUE), .groups = "drop")
+
+# One row per variable; month titles only on the top row, hour labels only on the bottom row
+pS3a <- ggplot(diel_trt, aes(hour, FCH4, colour = Treat)) +
+  geom_point(size = 1.5) + geom_smooth(method = "loess", formula = y ~ x, se = FALSE) +
+  facet_wrap(~ month, nrow = 1) +
+  labs(x = NULL, y = bquote(atop(CH[4] ~ "flux", (nmol ~ m^{-2} ~ s^{-1}))), colour = NULL) +
+  theme(axis.text.x = element_blank())
+pS3b <- ggplot(diel_trt, aes(hour, SWC, colour = Treat)) +
+  geom_point(size = 1.5) + geom_smooth(method = "loess", formula = y ~ x, se = FALSE) +
+  facet_wrap(~ month, nrow = 1) +
+  labs(x = NULL, y = bquote(atop("Soil moisture", (m^3 ~ m^{-3}))), colour = NULL) +
+  theme(axis.text.x = element_blank(), strip.text = element_blank(), strip.background = element_blank())
+pS3c <- ggplot(diel_trt, aes(hour, TS, colour = Treat)) +
+  geom_point(size = 1.5) + geom_smooth(method = "loess", formula = y ~ x, se = FALSE) +
+  facet_wrap(~ month, nrow = 1) +
+  labs(x = NULL, y = bquote(atop("Soil temperature", (degree * C))), colour = NULL) +
+  theme(axis.text.x = element_blank(), strip.text = element_blank(), strip.background = element_blank())
+pS3d <- ggplot(diel_sap, aes(hour, F)) +
+  geom_point(size = 1.5) + geom_smooth(method = "loess", formula = y ~ x, colour = "black", se = FALSE) +
+  facet_wrap(~ month, nrow = 1) +
+  scale_x_continuous(breaks = seq(0, 21, by = 3)) +
+  labs(x = "Hour of day", y = bquote(atop("Sap flux", (cm^3 ~ cm^{-2} ~ s^{-1})))) +
+  theme(strip.text = element_blank(), strip.background = element_blank())
+
+Fig_S3 <- pS3a / pS3b / pS3c / pS3d + plot_layout(guides = "collect") +
+  plot_annotation(tag_levels = "a", tag_suffix = ")") &
+  scale_colour_manual(values = treatment_colors) &
+  theme(panel.grid = element_blank(), legend.position = "top", text = element_text(size = 13))
+Fig_S3
+ggsave(file.path(fig_dir, "FigS3_diel.png"), Fig_S3, width = 14, height = 12, dpi = 300, bg = "white")
+```
+
+## Is the water table driven by transpiration or by external hydrology? (Fig. S4)
+
+**What it does:** quantifies how much of the daily water-table change is driven by transpiration versus external hydrology (rain, wetland exchange, Lake Erie), using sap flux and MODIS GPP as proxies (Option 1 element).
+**How:** daily change of the TR water table regressed on rain, exchange with the wetland
+well (TR - WTE, previous day), Lake Erie change and a transpiration proxy; share of R2 of each
+driver (LMG) with a 95% CI from a 14-day block bootstrap.
+
+```{r}
+#| label: figS4-watertable-partition
+#| fig-width: 11
+#| fig-height: 5
+# Daily water balance of the TR well (days with TR measured today and yesterday)
+wb <- drivers %>%
+  left_join(lake_d, by = "DATE") %>%
+  arrange(DATE) %>%
+  mutate(dTR       = if_else(tr_obs & lag(tr_obs), TR - lag(TR), NA_real_),
+         grad_prev = lag(TR - WTE),          # head difference forest - wetland edge, previous day
+         dlake     = lake - lag(lake)) %>%
+  filter(DATE >= win_start, DATE <= win_end)
+
+# Sap-flux version and MODIS-GPP version of the same model
+d_sap <- wb %>% select(DATE, dTR, rain, grad_prev, dlake, transp = sap_mid) %>% drop_na()
+d_gpp <- wb %>% select(DATE, dTR, rain, grad_prev, dlake, transp = gpp) %>% drop_na()
+
+# LMG share of R2 (relaimpo), and block bootstrap: resample 14-day blocks of days
+lmg_of <- function(d) relaimpo::calc.relimp(lm(dTR ~ rain + grad_prev + dlake + transp, data = d), type = "lmg")@lmg
+set.seed(42)
+boot_lmg <- function(d) {
+  blocks <- split(seq_len(nrow(d)), as.integer(d$DATE - win_start) %/% 14)
+  t(replicate(500, lmg_of(d[unlist(sample(blocks, length(blocks), replace = TRUE)), ])))
+}
+bs_sap <- boot_lmg(d_sap)
+bs_gpp <- boot_lmg(d_gpp)
+
+lmg_tbl <- bind_rows(
+  tibble(proxy = "Sap flux", term = names(lmg_of(d_sap)), share = lmg_of(d_sap),
+         low = apply(bs_sap, 2, quantile, 0.025), high = apply(bs_sap, 2, quantile, 0.975),
+         r2 = summary(lm(dTR ~ rain + grad_prev + dlake + transp, data = d_sap))$r.squared),
+  tibble(proxy = "MODIS GPP", term = names(lmg_of(d_gpp)), share = lmg_of(d_gpp),
+         low = apply(bs_gpp, 2, quantile, 0.025), high = apply(bs_gpp, 2, quantile, 0.975),
+         r2 = summary(lm(dTR ~ rain + grad_prev + dlake + transp, data = d_gpp))$r.squared)) %>%
+  group_by(proxy) %>% mutate(pct_of_r2 = 100 * share / sum(share)) %>% ungroup() %>%
+  mutate(term = recode(term, rain = "Rain", grad_prev = "Exchange with wetland (TR - WTE)",
+                       dlake = "Lake Erie change", transp = "Transpiration proxy"))
+knitr::kable(lmg_tbl, digits = 3)
+
+Fig_S4 <- ggplot(lmg_tbl, aes(share, reorder(term, share))) +
+  geom_col(fill = "grey60") +
+  geom_errorbarh(aes(xmin = low, xmax = high), height = 0.2) +
+  facet_wrap(~ proxy) +
+  labs(x = bquote("Share of" ~ R^2 ~ "of daily" ~ Delta * "water table (LMG)"), y = NULL,
+       subtitle = sprintf("R2: sap flux model %.2f, GPP model %.2f", lmg_tbl$r2[1], lmg_tbl$r2[5])) +
+  theme(panel.grid = element_blank(), text = element_text(size = 13))
+Fig_S4
+ggsave(file.path(fig_dir, "FigS4_watertable_partition.png"), Fig_S4, width = 11, height = 5, dpi = 300, bg = "white")
+```
+
+## Which variables explain daily CH4 in each treatment? (Fig. S5)
+
+**What it does:** mixed models of daily CH4 per port (port and day as random effects) with
+standardised predictors, per treatment; model A without sap flux (all days), B with sap flux.
+
+```{r}
+#| label: figS5-mixed-model
+#| fig-width: 11
+#| fig-height: 8
+# Daily per-port table with the drivers; predictors standardised within each model sample
+df_mixed <- flux %>%
+  group_by(Date = as_date(datetime), Treat, PORT) %>%
+  summarise(FCH4 = median(FCH4, na.rm = TRUE), Temp = median(TS_1, na.rm = TRUE),
+            SWC = median(SWC_1, na.rm = TRUE), .groups = "drop") %>%
+  left_join(drivers %>% transmute(Date = DATE, Rain = rain, GWL = TR, VPD = vpd, SapFlow = sap_mid), by = "Date")
+std <- function(d) mutate(d, across(c(FCH4, Temp, SWC, GWL, VPD, Rain, any_of("SapFlow")), ~ as.numeric(scale(.x))))
+
+d_C_A <- df_mixed %>% filter(Treat == "Control")   %>% drop_na(FCH4, Temp, SWC, GWL, VPD, Rain) %>% std()
+d_R_A <- df_mixed %>% filter(Treat == "Root-free") %>% drop_na(FCH4, Temp, SWC, GWL, VPD, Rain) %>% std()
+d_C_B <- df_mixed %>% filter(Treat == "Control")   %>% drop_na(FCH4, Temp, SWC, GWL, VPD, Rain, SapFlow) %>% std()
+d_R_B <- df_mixed %>% filter(Treat == "Root-free") %>% drop_na(FCH4, Temp, SWC, GWL, VPD, Rain, SapFlow) %>% std()
+
+f_A <- FCH4 ~ Temp + SWC + GWL + VPD + Rain + (1 | PORT) + (1 | Date)
+f_B <- FCH4 ~ Temp + SWC + GWL + VPD + SapFlow + Rain + (1 | PORT) + (1 | Date)
+# Same formulas without the day effect, for the two models where its variance is ~0 (singular fit)
+f_A0 <- update(f_A, . ~ . - (1 | Date))
+f_B0 <- update(f_B, . ~ . - (1 | Date))
+models <- list(`Control | A no sap flux`     = lme4::lmer(f_A,  data = d_C_A),
+               `Root-free | A no sap flux`   = lme4::lmer(f_A0, data = d_R_A),
+               `Control | B with sap flux`   = lme4::lmer(f_B0, data = d_C_B),
+               `Root-free | B with sap flux` = lme4::lmer(f_B,  data = d_R_B))
+
+effects <- bind_rows(lapply(models, broom.mixed::tidy, effects = "fixed", conf.int = TRUE), .id = "model") %>%
+  filter(term != "(Intercept)") %>%
+  separate(model, into = c("Treatment", "Model"), sep = " \\| ") %>%
+  mutate(fill = if_else(conf.low * conf.high > 0, Treatment, "n.s."))
+
+Fig_S5 <- ggplot(effects, aes(estimate, reorder(term, estimate), fill = fill)) +
+  geom_col() +
+  geom_errorbarh(aes(xmin = conf.low, xmax = conf.high), height = 0.3) +
+  geom_vline(xintercept = 0, colour = "grey40") +
+  facet_grid(Treatment ~ Model) +
+  scale_fill_manual(values = c(treatment_colors, n.s. = "grey70"), guide = "none") +
+  labs(x = "Effect size (SD units)", y = NULL) +
+  theme(panel.grid = element_blank(), strip.background = element_blank(), text = element_text(size = 14))
+Fig_S5
+ggsave(file.path(fig_dir, "FigS5_mixed_model.png"), Fig_S5, width = 11, height = 8, dpi = 300, bg = "white")
+```
+
+**Model checks (Table S4):** R² marginal (fixed effects) and conditional (fixed + random), largest VIF, singular fit, and residual autocorrelation test for each mixed model.
+
+```{r}
+#| label: tableS4-mixed-model-checks
+# One row per model; performance package (Lüdecke et al. 2021)
+model_checks <- tibble(
+  model          = names(models),
+  R2_marginal    = sapply(models, function(m) performance::r2(m, tolerance = 1e-10)$R2_marginal),
+  R2_conditional = sapply(models, function(m) performance::r2(m, tolerance = 1e-10)$R2_conditional),
+  max_VIF        = sapply(models, function(m) max(performance::check_collinearity(m)$VIF)),   # < 10 acceptable
+  singular       = sapply(models, lme4::isSingular),                                          # should be FALSE
+  autocorr_p     = sapply(models, function(m) as.numeric(performance::check_autocorrelation(m)))  # > 0.05 = no autocorrelation
+)
+write_csv(model_checks, file.path(fig_dir, "TableS4_mixed_model_checks.csv"))
+knitr::kable(model_checks, digits = 3)
+```
+
+## Are the other mediation paths different between treatments? (Fig. S6)
+
+**What it does:** all four per-port mediation paths for the 3-day sap window (a: sap -> dSWC;
+b: dSWC -> dCH4; c': direct sap -> dCH4; ab: indirect via SWC).
+
+```{r}
+#| label: figS6-mediation-paths
+#| fig-width: 14
+#| fig-height: 5
+path_lab <- c(a = "a: sap (prev. 3 d) -> dSWC", b = "b: dSWC -> dCH4 | sap",
+              cp = "c': direct sap -> dCH4", ab = "ab: indirect via SWC")
+k3_pts <- med_ports %>% filter(k == 3) %>%
+  pivot_longer(c(a, b, cp, ab), names_to = "path", values_to = "est") %>%
+  mutate(path = factor(path_lab[path], levels = path_lab))
+k3_lab <- med_tbl %>% filter(k == 3) %>%
+  mutate(path = factor(path_lab[path], levels = path_lab),
+         lab  = sprintf("C-R = %.2f\np = %.3f", diff_C_minus_R, p))
+
+Fig_S6 <- ggplot(k3_pts, aes(Treat, est, colour = Treat)) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "grey60") +
+  geom_jitter(width = 0.08, size = 3, alpha = 0.8) +
+  stat_summary(fun = mean, geom = "crossbar", width = 0.4, linewidth = 0.4) +
+  geom_text(data = k3_lab, aes(x = 1.5, y = Inf, label = lab), inherit.aes = FALSE, vjust = 1.2, size = 3.5) +
+  facet_wrap(~ path, nrow = 1, scales = "free_y") +
+  scale_y_continuous(expand = expansion(mult = c(0.05, 0.35))) +
+  scale_colour_manual(values = treatment_colors, guide = "none") +
+  labs(x = NULL, y = "Standardised coefficient per port") +
+  theme(panel.grid = element_blank(), text = element_text(size = 13), strip.background = element_blank())
+Fig_S6
+ggsave(file.path(fig_dir, "FigS6_mediation_paths.png"), Fig_S6, width = 14, height = 5, dpi = 300, bg = "white")
+```
+
+## Is MODIS GPP a valid check of the sap-flow signal? (Fig. S7)
+
+**What it does:** checks MODIS GPP as an independent transpiration proxy
+**How:** Spearman correlation between sap flux averaged over each MODIS 8-day composite
+and MODIS GPP of the same composite.
+
+```{r}
+#| label: figS7-modis-vs-sap
+#| fig-width: 6
+#| fig-height: 5
+# Each sap-flux day takes the start date of its 8-day composite; composites with < 4 sap days dropped
+sap_8d <- sap_daily %>%
+  filter(DATE >= min(gpp_8d$DATE)) %>%   # days before the first composite have no GPP
+  mutate(DATE = sort(gpp_8d$DATE)[findInterval(DATE, sort(gpp_8d$DATE))]) %>%
+  group_by(DATE) %>%
+  summarise(sap_mid = mean(sap_mid), n_days = n(), .groups = "drop") %>%
+  filter(n_days >= 4) %>%
+  inner_join(gpp_8d, by = "DATE")
+rho <- cor.test(sap_8d$sap_mid, sap_8d$gpp, method = "spearman", exact = FALSE)
+
+Fig_S7 <- ggplot(sap_8d, aes(sap_mid, gpp)) +
+  geom_point(size = 2.5) +
+  geom_smooth(method = "lm", formula = y ~ x, colour = "black") +
+  labs(x = "Sap flux, 8-day mean of midday (cm3 cm-2 s-1)", y = bquote("MODIS GPP" ~ (g ~ C ~ m^{-2} ~ d^{-1})),
+       subtitle = sprintf("Spearman rho = %.2f, p = %.3f, n = %d composites", rho$estimate, rho$p.value, nrow(sap_8d))) +
+  theme(panel.grid = element_blank(), text = element_text(size = 13))
+Fig_S7
+ggsave(file.path(fig_dir, "FigS7_modis_vs_sap.png"), Fig_S7, width = 6, height = 5, dpi = 300, bg = "white")
+```
+
+## Is the uptake threshold robust to the fitting method? (Table S1)
+
+**What it does:** recomputes the Fig. 6 threshold with a GAM, a robust regression and other SWC caps.
+
+```{r}
+#| label: tableS1-threshold-sensitivity
+grid_swc <- tibble(swc = seq(min(d_all$swc), swc_cap, by = 0.001))
+grid_swc$pred <- predict(m_common, grid_swc)
+cf_rlm  <- coef(MASS::rlm(fch4 ~ swc, data = d_fit))
+cf_045  <- coef(lm(fch4 ~ swc, data = filter(d_all, swc < 0.45)))
+cf_052  <- coef(lm(fch4 ~ swc, data = filter(d_all, swc < 0.52)))
+tibble(method    = c("Linear, cap 0.50 (main)", "GAM", "Robust regression (rlm)", "Linear, cap 0.45", "Linear, cap 0.52"),
+       threshold = c(thr,
+                     grid_swc$swc[which(diff(sign(grid_swc$pred)) != 0)[1]],
+                     -cf_rlm[[1]] / cf_rlm[[2]],
+                     -cf_045[[1]] / cf_045[[2]],
+                     -cf_052[[1]] / cf_052[[2]])) %>%
+  knitr::kable(digits = 3)
+```
+
+## Is the mediation result robust to the sap-flow window? (Table S2)
+
+**What it does:** Control - Root-free difference of each mediation path for sap flux averaged over the previous 1 to 7 days.
+
+```{r}
+#| label: tableS2-mediation-windows
+med_tbl %>%
+  mutate(path = path_lab[path]) %>%
+  arrange(path, k) %>%
+  knitr::kable(digits = 3)
+```
+
+
+## Do soil nutrients differ between treatments? (Table S3)
+
+**What it does:** tests for a trenching artifact in soil nutrients (e.g., N release from decaying roots) by comparing treatments.
+**How:**median and IQR of each nutrient per treatment and depth, and the p value of a
+Welch t-test between treatments for each nutrient and depth.
+
+```{r}
+#| label: tableS3-nutrients
+# File is wide: one row per sample, one column per nutrient (uM). Treatment C = Control, other = Root-free.
+nut_long <- nut %>%
+  mutate(Treat = if_else(Treatment == "C", "Control", "Root-free"), Depth = Depth_cm) %>%
+  dplyr::select(Treat, Depth, ends_with("_Conc_uM")) %>%
+  tidyr::pivot_longer(ends_with("_Conc_uM"), names_to = "Test", values_to = "Results") %>%
+  mutate(Test = sub("_Conc_uM", " (uM)", Test)) %>%
+  filter(!is.na(Treat), !is.na(Depth), is.finite(Results))
+
+# Median (IQR) per treatment, one column per treatment
+nut_summary <- nut_long %>%
+  group_by(Test, Depth, Treat) %>%
+  summarise(value = sprintf("%.2f (%.2f), n = %d", median(Results), IQR(Results), n()), .groups = "drop") %>%
+  pivot_wider(names_from = Treat, values_from = value)
+
+# Welch t-test Control vs Root-free per nutrient and depth (NA when a group has < 2 samples)
+nut_p <- nut_long %>%
+  group_by(Test, Depth) %>%
+  summarise(p_t_test = tryCatch(t.test(Results ~ Treat)$p.value, error = function(e) NA_real_), .groups = "drop")
+
+nut_tbl <- left_join(nut_summary, nut_p, by = c("Test", "Depth"))
+write_csv(nut_tbl, file.path(fig_dir, "TableS3_nutrients.csv"))
+knitr::kable(nut_tbl, digits = 3)
+```
