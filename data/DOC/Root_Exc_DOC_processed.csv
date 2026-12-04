@@ -1,0 +1,116 @@
+﻿sampleID,col_date,chamberID,treatment,depth,DOC_dil_fac,CDOM_dil_fac,DOC_sample_name,npoc_raw,tdn_raw,DOC_rundatetime,npoc_blank,npoc_blank_SD,tdn_blank,tdn_blank_SD,tdn_flag,npoc_flag,doc_mg_l,tdn_mg_l,doc_tdn
+R001,20240329,1,C,20,2,2,COMPASS_Root_Exc_2xdil_001,3.117,0.2856,2/19/2025 12:48:13 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,6.23,0.57,10.93
+R002,20240329,1,C,40,2,2,COMPASS_Root_Exc_2xdil_002,6.525,0.2841,2/19/2025 1:10:18 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,13.05,0.57,22.89
+R003,20240329,3,C,40,2,2,COMPASS_Root_Exc_2xdil_003,2.026,0.2839,2/19/2025 1:30:42 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,4.05,0.57,7.11
+R004,20240329,3,C,40,2,2,COMPASS_Root_Exc_2xdil_004,1.684,0.2836,2/19/2025 1:50:31 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,3.37,0.57,5.91
+R005,20240329,4,C,20,2,2,COMPASS_Root_Exc_2xdil_005,2.24,0.2864,2/19/2025 2:10:32 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,4.48,0.57,7.86
+R006,20240329,4,C,40,2,2,COMPASS_Root_Exc_2xdil_006,1.583,0.2504,2/19/2025 2:31:41 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,3.17,0.5,6.34
+R007,20240329,5,E,40,2,2,COMPASS_Root_Exc_2xdil_007,6.627,0.4013,2/19/2025 2:54:07 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,13.25,0.8,16.56
+R008,20240329,6,E,20,2,2,COMPASS_Root_Exc_2xdil_008,1.79,0.3166,2/19/2025 3:16:00 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,3.58,0.63,5.68
+R009,20240329,6,E,40,2,2,COMPASS_Root_Exc_2xdil_009,1.773,0.3047,2/19/2025 3:36:11 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,3.55,0.61,5.82
+R010,20240329,7,E,40,2,2,COMPASS_Root_Exc_2xdil_010,1.56,0.2663,2/19/2025 3:55:38 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,3.12,0.53,5.89
+R011,20240329,8,E,20,2,2,COMPASS_Root_Exc_2xdil_011,3.13,0.2765,2/19/2025 5:25:28 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,6.26,0.55,11.38
+R012,20240329,8,E,40,2,2,COMPASS_Root_Exc_2xdil_012,1.745,0.2832,2/19/2025 5:45:43 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,3.49,0.57,6.12
+R013,20240405,1,C,10,2,2,COMPASS_Root_Exc_2xdil_013,3.708,0.4203,2/19/2025 6:08:32 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,7.42,0.84,8.83
+R014,20240405,1,C,20,2,2,COMPASS_Root_Exc_2xdil_014,2.344,0.3214,2/19/2025 6:30:00 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,4.69,0.64,7.33
+R015,20240405,1,C,40,2,2,COMPASS_Root_Exc_2xdil_015,2.406,0.3469,2/19/2025 6:50:47 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,4.81,0.69,6.97
+R016,20240405,2,C,10,2,2,COMPASS_Root_Exc_2xdil_016,4.703,0.4811,2/19/2025 7:14:52 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,9.41,0.96,9.8
+R017,20240405,2,C,20,2,2,COMPASS_Root_Exc_2xdil_017,3.318,0.4442,2/19/2025 7:32:00 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,6.64,0.89,7.46
+R018,20240405,2,C,40,2,2,COMPASS_Root_Exc_2xdil_018,1.861,0.3952,2/19/2025 7:54:05 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,3.72,0.79,4.71
+R019,20240405,3,C,10,2,2,COMPASS_Root_Exc_2xdil_019,6.06,0.43,2/19/2025 8:17:02 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,12.12,0.86,14.09
+R020,20240405,3,C,40,2,2,COMPASS_Root_Exc_2xdil_020,2.027,0.2982,2/19/2025 8:39:01 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,4.05,0.6,6.75
+R021,20240405,3,C,40,2,1,COMPASS_Root_Exc_2xdil_021,1.702,0.2946,2/19/2025 9:57:19 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,3.4,0.59,5.76
+R022,20240405,4,C,10,2,2,COMPASS_Root_Exc_2xdil_022,3.52,0.4129,2/19/2025 10:18:35 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,7.04,0.83,8.48
+R023,20240405,4,C,40,2,1,COMPASS_Root_Exc_2xdil_023,1.792,0.364,2/19/2025 11:08:02 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,3.58,0.73,4.9
+R024,20240405,5,E,10,2,1,COMPASS_Root_Exc_2xdil_024,4.402,0.5055,2/19/2025 11:30:41 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,8.8,1.01,8.71
+R025,20240405,5,E,20,2,1,COMPASS_Root_Exc_2xdil_025,2.198,0.4519,2/19/2025 11:52:21 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,4.4,0.9,4.89
+R026,20240405,5,E,40,2,1,COMPASS_Root_Exc_2xdil_026,1.577,0.5544,2/19/2025 12:15:42 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,3.15,1.11,2.84
+R027,20240405,6,E,10,2,2,COMPASS_Root_Exc_2xdil_027,5.16,0.6711,2/19/2025 12:38:46 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,10.32,1.34,7.7
+R028,20240405,7,E,10,2,8,COMPASS_Root_Exc_2xdil_028,7.109,0.7046,2/19/2025 12:56:40 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,14.22,1.41,10.09
+R029,20240405,7,E,20,2,1,COMPASS_Root_Exc_2xdil_029,2.094,0.5021,2/19/2025 1:18:13 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,4.19,1,4.19
+R030,20240405,7,E,40,2,1,COMPASS_Root_Exc_2xdil_030,1.716,0.7432,2/19/2025 1:41:39 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,3.43,1.49,2.3
+R031,20240405,8,E,10,3,3,COMPASS_Root_Exc_3xdil_031,3.052,0.4193,2/19/2025 3:07:35 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,9.16,1.26,7.27
+R032,20240405,8,E,20,2,1,COMPASS_Root_Exc_2xdil_032,2.229,0.6569,2/19/2025 3:31:26 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,4.46,1.31,3.4
+R033,20240405,8,E,40,2,1,COMPASS_Root_Exc_2xdil_033,1.962,0.4626,2/19/2025 3:53:00 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,blank is ≥ 15% of sample value,3.92,0.93,4.22
+R034,20240419,1,C,10,2,8,COMPASS_Root_Exc_2xdil_034,21.24,1.082,2/19/2025 4:12:52 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,42.48,2.16,19.67
+R035,20240419,2,C,10,2,2,COMPASS_Root_Exc_2xdil_035,6.513,0.5951,2/19/2025 4:36:20 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,13.03,1.19,10.95
+R036,20240419,3,C,10,2,2,COMPASS_Root_Exc_2xdil_036,8.854,0.5591,2/19/2025 5:00:35 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,17.71,1.12,15.81
+R037,20240419,4,C,10,2,2,COMPASS_Root_Exc_2xdil_037,4.87,0.4674,2/19/2025 5:17:40 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,9.74,0.93,10.47
+R038,20240419,5,E,10,2,2,COMPASS_Root_Exc_2xdil_038,7.032,0.5978,2/19/2025 5:48:42 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,14.06,1.2,11.72
+R039,20240419,6,E,10,2,2,COMPASS_Root_Exc_2xdil_039,5.169,0.611,2/19/2025 6:11:40 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,10.34,1.22,8.48
+R040,20240419,7,E,10,2,2,COMPASS_Root_Exc_2xdil_040,6.659,0.7106,2/19/2025 6:33:57 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,13.32,1.42,9.38
+R041,20240419,8,E,10,2,2,COMPASS_Root_Exc_2xdil_041,4.806,0.5035,2/19/2025 8:01:27 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,9.61,1.01,9.51
+R042,20240502,1,C,10,2,2,COMPASS_Root_Exc_2xdil_042,4.274,0.3872,2/19/2025 8:24:00 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,8.55,0.77,11.1
+R043,20240502,3,C,10,2,2,COMPASS_Root_Exc_2xdil_043,5.752,0.4181,2/19/2025 8:46:59 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,11.5,0.84,13.69
+R044,20240502,4,C,10,3,3,COMPASS_Root_Exc_3xdil_044,4.044,0.3509,2/19/2025 9:08:39 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,12.13,1.05,11.55
+R045,20240502,5,E,10,2,2,COMPASS_Root_Exc_2xdil_045,7.975,0.6138,2/19/2025 9:31:57 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,15.95,1.23,12.97
+R046,20240502,7,E,10,2,2,COMPASS_Root_Exc_2xdil_046,7.021,0.6187,2/19/2025 9:54:25 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,14.04,1.24,11.32
+R047,20240510,1,C,10,2,8,COMPASS_Root_Exc_2xdil_047,26.8,1.219,2/19/2025 10:13:45 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,53.6,2.44,21.97
+R048,20240510,2,C,10,2,2,COMPASS_Root_Exc_2xdil_048,8.609,0.6734,2/19/2025 10:38:50 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,17.22,1.35,12.76
+R049,20240510,3,C,10,2,2,COMPASS_Root_Exc_2xdil_049,7.794,0.5106,2/19/2025 10:57:23 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,15.59,1.02,15.28
+R050,20240510,4,C,10,2,2,COMPASS_Root_Exc_2xdil_050,7.856,0.5711,2/19/2025 11:21:13 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,15.71,1.14,13.78
+R051,20240510,5,E,10,2,2,COMPASS_Root_Exc_2xdil_051,9.796,0.7039,2/20/2025 12:43:40 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,19.59,1.41,13.89
+R052,20240510,6,E,10,2,4,COMPASS_Root_Exc_2xdil_052,12.57,0.9254,2/20/2025 1:02:14 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,25.14,1.85,13.59
+R053,20240510,7,E,10,2,2,COMPASS_Root_Exc_2xdil_053,9.008,0.7758,2/20/2025 1:20:36 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,18.02,1.55,11.63
+R054,20240510,8,E,10,2,2,COMPASS_Root_Exc_2xdil_054,6.772,0.6749,2/20/2025 1:43:46 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,13.54,1.35,10.03
+R055,20240515,1,C,10,2,2,COMPASS_Root_Exc_2xdil_055,7.832,0.673,2/20/2025 2:07:24 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,15.66,1.35,11.6
+R056,20240515,2,C,10,2,2,COMPASS_Root_Exc_2xdil_056,8.256,0.6304,2/20/2025 2:25:56 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,16.51,1.26,13.1
+R057,20240515,3,C,10,2,2,COMPASS_Root_Exc_2xdil_057,9.291,0.6402,2/20/2025 2:48:16 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,18.58,1.28,14.52
+R058,20240515,4,C,10,2,2,COMPASS_Root_Exc_2xdil_058,8.2,0.6422,2/20/2025 3:11:52 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,16.4,1.28,12.81
+R059,20240515,5,E,10,3,6,COMPASS_Root_Exc_3xdil_059,13.49,0.8636,2/20/2025 3:35:12 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,40.47,2.59,15.63
+R060,20240515,6,E,10,2,2,COMPASS_Root_Exc_2xdil_060,9.953,0.9892,2/20/2025 4:02:30 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,19.91,1.98,10.06
+R061,20240515,7,E,10,2,2,COMPASS_Root_Exc_2xdil_061,8.519,0.7704,2/20/2025 5:29:12 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,17.04,1.54,11.06
+R062,20240515,8,E,10,2,2,COMPASS_Root_Exc_2xdil_062,6.015,0.6939,2/20/2025 5:53:49 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,12.03,1.39,8.65
+R063,20240522,1,C,10,2,2,COMPASS_Root_Exc_2xdil_063,8.878,0.7695,2/20/2025 6:11:37 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,17.76,1.54,11.53
+R064,20240522,2,C,10,2,2,COMPASS_Root_Exc_2xdil_064,10.01,0.7067,2/20/2025 6:34:50 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,20.02,1.41,14.2
+R065,20240522,3,C,10,2,2,COMPASS_Root_Exc_2xdil_065,6.375,0.5303,2/20/2025 6:57:03 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,12.75,1.06,12.03
+R066,20240522,4,C,10,2.5,2.5,COMPASS_Root_Exc_2.5xdil_066,8.073,0.6533,2/20/2025 7:21:28 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,20.18,1.63,12.38
+R067,20240522,5,E,10,2,4,COMPASS_Root_Exc_2xdil_067,9.111,0.6895,2/20/2025 7:45:08 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,18.22,1.38,13.2
+R068,20240522,6,E,10,2.5,2.5,COMPASS_Root_Exc_2.5xdil_068,7.143,0.655,2/20/2025 8:10:01 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,17.86,1.64,10.89
+R069,20240522,7,E,10,2,2,COMPASS_Root_Exc_2xdil_069,9.88,0.9369,2/20/2025 8:33:22 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,19.76,1.87,10.57
+R070,20240522,8,E,10,2,4,COMPASS_Root_Exc_2xdil_070,5.897,0.6679,2/20/2025 9:10:46 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,11.79,1.34,8.8
+R071,20240529,1,C,10,2,8,COMPASS_Root_Exc_2xdil_071,19.48,1.173,2/20/2025 10:40:25 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,38.96,2.35,16.58
+R072,20240529,2,C,10,2,4,COMPASS_Root_Exc_2xdil_072,10.73,0.7498,2/20/2025 11:03:50 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,21.46,1.5,14.31
+R073,20240529,3,C,10,2,2,COMPASS_Root_Exc_2xdil_073,8.188,0.5477,2/20/2025 11:28:22 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,16.38,1.1,14.89
+R074,20240529,4,C,10,2,2,COMPASS_Root_Exc_2xdil_074,11.37,0.7137,2/20/2025 11:51:20 AM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,22.74,1.43,15.9
+R075,20240529,5,E,10,2,2,COMPASS_Root_Exc_2xdil_075,9.457,0.7754,2/20/2025 12:14:43 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,18.91,1.55,12.2
+R076,20240529,6,E,10,2,2,COMPASS_Root_Exc_2xdil_076,5.959,0.5292,2/20/2025 12:36:01 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,11.92,1.06,11.25
+R077,20240529,7,E,10,2,2,COMPASS_Root_Exc_2xdil_077,7.116,0.584,2/20/2025 12:59:51 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,14.23,1.17,12.16
+R078,20240529,8,E,10,2,2,COMPASS_Root_Exc_2xdil_078,6.611,0.6967,2/20/2025 1:24:32 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,13.22,1.39,9.51
+R079,20240529,stream,A,stream,2,2,COMPASS_Root_Exc_2xdil_079,4.405,1.981,2/20/2025 1:49:58 PM,0.4,0.12,0.23,0.04,,,8.81,3.96,2.22
+R080,20240529,stream,B,stream,2,2,COMPASS_Root_Exc_2xdil_080,4.238,1.908,2/20/2025 2:15:36 PM,0.4,0.12,0.23,0.04,,,8.48,3.82,2.22
+R081,20240529,stream,C,stream,2,2,COMPASS_Root_Exc_2xdil_081,4.279,1.898,2/20/2025 3:33:05 PM,0.4,0.12,0.23,0.04,,,8.56,3.8,2.25
+R082,20240605,1,C,10,2,2,COMPASS_Root_Exc_2xdil_082,9.171,0.611,2/20/2025 3:58:00 PM,0.4,0.12,0.23,0.04,blank is ≥ 15% of sample value,,18.34,1.22,15.03
+R083,20240605,3,C,10,2,2,COMPASS_Root_Exc_2xdil_083,9.625,0.7168,2/20/2025 11:58:40 PM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,19.25,1.43,13.46
+R084,20240605,6,E,10,2,2,COMPASS_Root_Exc_2xdil_084,6.673,0.6187,2/21/2025 12:21:57 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,13.35,1.24,10.77
+R085,20240605,7,E,10,2,4,COMPASS_Root_Exc_2xdil_085,13.06,1.176,2/21/2025 12:45:32 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,26.12,2.35,11.11
+R086,20240605,8,E,10,2,2,COMPASS_Root_Exc_2xdil_086,5.948,0.7267,2/21/2025 1:08:33 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,11.9,1.45,8.21
+R087,20240612,1,C,10,2,2,COMPASS_Root_Exc_2xdil_087,8.423,0.6792,2/21/2025 1:33:30 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,16.85,1.36,12.39
+R088,20240612,2,C,10,3,3,COMPASS_Root_Exc_3xdil_088,6.767,0.7224,2/21/2025 1:57:25 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,20.3,2.17,9.35
+R089,20240612,3,C,10,2,2,COMPASS_Root_Exc_2xdil_089,9.004,0.7295,2/21/2025 2:21:03 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,18.01,1.46,12.34
+R090,20240612,4,C,10,2,4,COMPASS_Root_Exc_2xdil_090,27.19,1.05,2/21/2025 2:46:38 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,54.38,2.1,25.9
+R091,20240612,5,E,10,2,2,COMPASS_Root_Exc_2xdil_091,11.11,0.8142,2/21/2025 4:14:22 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,22.22,1.63,13.63
+R092,20240612,6,E,10,2,2,COMPASS_Root_Exc_2xdil_092,6.319,0.6157,2/21/2025 4:37:01 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,12.64,1.23,10.28
+R093,20240612,7,E,10,2,2,COMPASS_Root_Exc_2xdil_093,6.997,0.6739,2/21/2025 4:59:57 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,13.99,1.35,10.36
+R094,20240612,8,E,10,2.5,2.5,COMPASS_Root_Exc_2.5xdil_094,5.551,0.793,2/21/2025 5:22:28 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,13.88,1.98,7.01
+R095,20240621,6,E,10,2,2,COMPASS_Root_Exc_2xdil_095,7.789,0.7241,2/21/2025 5:47:03 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,15.58,1.45,10.74
+R096,20240621,7,E,10,2,2,COMPASS_Root_Exc_2xdil_096,11.23,1.057,2/21/2025 6:11:02 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,22.46,2.11,10.64
+R097,20240621,8,E,10,2,2,COMPASS_Root_Exc_2xdil_097,6.835,0.8416,2/21/2025 6:34:28 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,13.67,1.68,8.14
+R098,20240628,5,E,10,2,2,COMPASS_Root_Exc_2xdil_098,6.661,0.6515,2/21/2025 6:57:18 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,13.32,1.3,10.25
+R099,20240628,6,E,10,2,2,COMPASS_Root_Exc_2xdil_099,5.662,0.6509,2/21/2025 7:21:05 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,11.32,1.3,8.71
+R100,20240628,7,E,10,2,4,COMPASS_Root_Exc_2xdil_100,18.15,1.468,2/21/2025 7:47:23 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,36.3,2.94,12.35
+R101,20240628,8,E,10,2,2,COMPASS_Root_Exc_2xdil_101,6.223,0.7846,2/21/2025 9:11:31 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,12.45,1.57,7.93
+R102,20240703,5,E,10,2,4,COMPASS_Root_Exc_2xdil_102,8.099,0.6905,2/21/2025 9:35:22 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,16.2,1.38,11.74
+R103,20240703,6,E,10,2,2,COMPASS_Root_Exc_2xdil_103,8.564,2.318,2/21/2025 9:56:39 AM,0.47,0.12,0.25,0.07,,,17.13,4.64,3.69
+R104,20240703,7,E,10,2,2,COMPASS_Root_Exc_2xdil_104,7.637,0.913,2/21/2025 10:23:09 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,15.27,1.83,8.34
+R105,20240703,8,E,10,2,2,COMPASS_Root_Exc_2xdil_105,6.168,0.6154,2/21/2025 10:50:06 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,12.34,1.23,10.03
+R106,20240712,6,E,10,2,2,COMPASS_Root_Exc_2xdil_106,5.767,0.6288,2/21/2025 11:13:25 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,11.53,1.26,9.15
+R107,20240712,7,E,10,2,4,COMPASS_Root_Exc_2xdil_107,14.57,1.161,2/21/2025 11:37:22 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,29.14,2.32,12.56
+R108,20240712,8,E,10,2,2,COMPASS_Root_Exc_2xdil_108,6.736,0.7419,2/21/2025 11:56:03 AM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,13.47,1.48,9.1
+R109,20240717,6,E,10,2,2,COMPASS_Root_Exc_2xdil_109,6.129,3.155,2/21/2025 12:17:29 PM,0.47,0.12,0.25,0.07,,,12.26,6.31,1.94
+R110,20240717,7,E,10,2,2,COMPASS_Root_Exc_2xdil_110,10.05,0.8854,2/21/2025 12:36:53 PM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,20.1,1.77,11.36
+R111,20240724,6,E,10,2,2,COMPASS_Root_Exc_2xdil_111,5.326,1.988,2/21/2025 2:03:26 PM,0.47,0.12,0.25,0.07,,,10.65,3.98,2.68
+R112,20240724,7,E,10,2.5,2.5,COMPASS_Root_Exc_2.5xdil_112,6.869,0.7756,2/21/2025 2:27:53 PM,0.47,0.12,0.25,0.07,blank is ≥ 15% of sample value,,17.17,1.94,8.85
+R113,20240731,6,E,10,2,4,COMPASS_Root_Exc_2xdil_113,12.19,13.96,2/21/2025 2:54:42 PM,0.47,0.12,0.25,0.07,value above cal curve,,24.38,27.92,0.87
+R114,20240731,7,E,10,2,2,COMPASS_Root_Exc_2xdil_114,6.138,3.022,2/21/2025 3:21:19 PM,0.47,0.12,0.25,0.07,,,12.28,6.04,2.03
+R115,20240805,6,E,10,2,4,COMPASS_Root_Exc_2xdil_115,11.83,3.356,2/21/2025 3:48:07 PM,0.47,0.12,0.25,0.07,,,23.66,6.71,3.53
