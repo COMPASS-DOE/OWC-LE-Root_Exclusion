@@ -10,6 +10,7 @@ format:
     code-fold: true
     code-summary: "Show code"
     code-tools: true
+    fig-cap-location: top
   pdf:
     toc: true
     number-sections: true
@@ -59,6 +60,22 @@ exposure vs response decomposition, c) water table at the SWC threshold
 behind Figs 4-5 are hidden in the render; their other panels are in Figs
 S1-S2.
 
+**Numbering in this HTML.** Every paper figure and table has its
+number in the title right above it ("Fig. 4. ...", "Table S1: ...").
+Tables titled "Statistics of Fig. X" give the numbers behind a figure
+and tables or plots titled "Check" are diagnostics; neither is a
+numbered paper table.
+
+- Main: Fig. 1 site, Fig. 2 time series, Fig. 3 seasonal boxplots,
+  Fig. 4 transpiration and root effect, Fig. 5 water-table threshold
+  shift, Table 1 aeration limit.
+- Supplementary figures: S1 dry-day drying, S2 days below threshold and
+  CH4 \~ water table, S3 chronology, S4 daily water-table drivers, S5
+  seasonal water-table controls, S6 CH4 \~ SWC, S7 CH4 gap filling, S8
+  diel cycles, S9 MODIS GPP vs sap flux.
+- Supplementary tables: S1 threshold sensitivity, S2 nutrients, S3
+  magnitude of the water fluxes.
+
 **Which chunk makes which figure.** Each figure chunk starts with a
 `# MAKES:` line (what it draws) and a `# NEEDS:` line (objects it takes
 from earlier chunks).
@@ -66,7 +83,7 @@ from earlier chunks).
 | Chunk | Makes | Also used in |
 |------------------------|------------------------|------------------------|
 | `analysis-root-effect-swc` (hidden) | panels of Fig. S1 (dry-day drying leaf-off vs leaf-on); SWC \~ water table port slopes and test (`test_swc_wt`, Fig. 5c) | `port_slopes`, `wt_lab` in Figs S2b, 5c, S6 |
-| `analysis-swc-tracks-sap` (hidden) | Fig. 4a (mediation path a: sap flux -\> daily dSWC) | note before the Fig. 4 chunk |
+| `analysis-swc-tracks-sap` (hidden) | Fig. 4a (sap flux -\> daily dSWC, per-port regression) |  |
 | `analysis-uptake-threshold` (hidden) | Fig. 5a (SWC threshold), Fig. 5b (exposure vs response), Fig. S2a | `thr`, `boot_thr` in Figs 5c, S3, Table S1 |
 | `analysis-ch4-gapfill` (hidden) | Fig. 5d (cumulative CH4) | `ch4_gf` in Figs 4b-c, S3, S7 |
 | `fig4-sap-root-effect` | Fig. 4 (a from `analysis-swc-tracks-sap`; b-c here) | `coef_tbl` in Fig. S5 and Table S3; GLS models in the model checks |
@@ -245,6 +262,7 @@ Ohio.
 
 ```{r}
 #| label: fig1-map
+#| fig-cap: "Fig. 1. Study site (OWC) and location of the plots."
 #| fig-width: 8
 #| fig-height: 5
 sf::sf_use_s2(FALSE)
@@ -273,6 +291,7 @@ with a loess line per treatment. (g) daily rain. No statistics.
 
 ```{r}
 #| label: fig2-timeseries
+#| fig-cap: "Fig. 2. Time series over the study: a) CH4 flux, b) CO2 flux, c) soil moisture (SWC), d) sap flux, e) TR water table, f) redox, g) daily rain."
 #| fig-width: 14
 #| fig-height: 20
 # MAKES: Fig. 2. NEEDS: flux_hour, met_daily (build-tables), sap, gw, redox (read-data).
@@ -366,6 +385,7 @@ values are descriptive; the port-level tests are in Figs 4, 5 and S1-S2.
 
 ```{r}
 #| label: fig3-season-boxplot
+#| fig-cap: "Fig. 3. Soil moisture and CH4 flux per season, Control vs Root-free (paired Wilcoxon)."
 #| fig-width: 14
 #| fig-height: 8
 # MAKES: Fig. 3. NEEDS: flux_hour (build-tables).
@@ -418,9 +438,7 @@ the 3 previous days), with rain of the day and SWC of the previous day
 as covariates; all four variables are standardised (z-scores) within
 each port, so the coefficient is in SD units. Each point is the sap flux
 coefficient of one port; bar = treatment mean; Control - Root-free
-tested with the 70-assignment port randomization (two-sided). This is
-path a of the mediation model (the other paths are in the
-note below). (b-c) made in this chunk: root effect on CH4 (Control -
+tested with the 70-assignment port randomization (two-sided). (b-c) made in this chunk: root effect on CH4 (Control -
 Root-free, sum of the gap-filled hourly CH4 in each MODIS 8-day
 composite, complete composites only) against MODIS GPP (8-day total) and
 the 8-day mean of the daily midday sap flux (composites with \>= 5 sap
@@ -430,7 +448,9 @@ the water table in a GLS with AR1 errors (8-day values are
 autocorrelated); the line is the GLS fit of the proxy at the mean water
 table with its 95% CI. The proxy-only GLS, robust regression (lmrob),
 OLS R2 and a Theil-Sen slope on the water table are printed below the
-figure as checks only.
+figure as checks only. This is not a formal test of an indirect path:
+the effect of each proxy (sap flux, MODIS GPP) on the Control - Root-free
+difference was tested with the water table as a covariate.
 
 The next four chunks are the analyses (hidden in the render). They are
 placed here because Figs 4 and 5 need them; see the table at the top for
@@ -506,15 +526,10 @@ pS1b <- ggplot(did_wide, aes(reorder(PORT, did), did, fill = Treat)) +
 ```{r}
 #| label: analysis-swc-tracks-sap
 #| include: false
-# MAKES: p4a = Fig. 4a; med_ports and med_tbl for the note before Fig. 4.
-# Mediation model per port (all variables standardised within port), sap flux averaged over the previous k days;
-# covariates in every model: SWC of the previous day (swc_prev) and rain of the day:
-#   a  = sap -> dSWC                       (Fig. 4a: does SWC track transpiration?)
-#   b  = dSWC -> dCH4, given sap           (note before Fig. 4)
-#   cp = direct sap -> dCH4                (note before Fig. 4)
-#   ab = indirect sap -> SWC -> CH4 (a x b) (note before Fig. 4)
-# Main window k = 3 days; k = 1-7 is still computed in med_tbl as a check (not shown in the paper).
-med_base <- port_daily %>%
+# MAKES: p4a = Fig. 4a.
+# Per port (all variables standardised within port): daily dSWC ~ sap flux (mean of the 3 previous days)
+# + SWC of the previous day (swc_prev) + rain of the day. Same days as before (days with dCH4 kept as filter).
+sap_base <- port_daily %>%
   arrange(PORT, DATE) %>%
   group_by(PORT) %>%
   mutate(consec   = DATE - lag(DATE) == 1,
@@ -523,37 +538,25 @@ med_base <- port_daily %>%
          swc_prev = lag(swc)) %>%
   ungroup()
 
-med_ports <- tibble()
-for (k in 1:7) {
-  # Mean midday sap flux of the k previous CALENDAR days (drivers has one row per day; NA if any of them is missing)
-  sap_k <- drivers %>%
-    arrange(DATE) %>%
-    transmute(DATE, sap_prev = zoo::rollmeanr(lag(sap_mid), k, fill = NA))
-  med_k <- med_base %>%
-    left_join(sap_k, by = "DATE") %>%
-    group_by(PORT) %>%
-    filter(is.finite(dch4), is.finite(dswc), is.finite(sap_prev), is.finite(swc_prev), is.finite(rain)) %>%
-    mutate(across(c(dch4, dswc, sap_prev, swc_prev, rain), ~ as.numeric(scale(.x)))) %>%
-    group_by(PORT, Treat) %>%
-    summarise(a  = coef(lm(dswc ~ sap_prev + swc_prev + rain))[["sap_prev"]],
-              b  = coef(lm(dch4 ~ dswc + sap_prev + swc_prev + rain))[["dswc"]],
-              cp = coef(lm(dch4 ~ dswc + sap_prev + swc_prev + rain))[["sap_prev"]],
-              n_days = n(), .groups = "drop") %>%
-    mutate(ab = a * b, k = k) %>%
-    arrange(PORT)
-  med_ports <- bind_rows(med_ports, med_k)
-}
+# Mean midday sap flux of the 3 previous CALENDAR days (drivers has one row per day; NA if any of them is missing)
+sap_3 <- drivers %>%
+  arrange(DATE) %>%
+  transmute(DATE, sap_prev = zoo::rollmeanr(lag(sap_mid), 3, fill = NA))
+sap_ports <- sap_base %>%
+  left_join(sap_3, by = "DATE") %>%
+  group_by(PORT) %>%
+  filter(is.finite(dch4), is.finite(dswc), is.finite(sap_prev), is.finite(swc_prev), is.finite(rain)) %>%
+  mutate(across(c(dswc, sap_prev, swc_prev, rain), ~ as.numeric(scale(.x)))) %>%
+  group_by(PORT, Treat) %>%
+  summarise(a = coef(lm(dswc ~ sap_prev + swc_prev + rain))[["sap_prev"]],
+            n_days = n(), .groups = "drop") %>%
+  arrange(PORT)
 
-# Control - Root-free test of each path, for every window (two-sided)
-med_tbl <- med_ports %>%
-  pivot_longer(c(a, b, cp, ab), names_to = "path", values_to = "est") %>%
-  group_by(k, path) %>%
-  summarise(mean_C = mean(est[Treat == "Control"]), mean_R = mean(est[Treat == "Root-free"]),
-            perm_test(est, Treat), .groups = "drop")
-test_a <- med_tbl %>% filter(k == 3, path == "a")
+# Control - Root-free test (two-sided, 70 port assignments)
+test_a <- perm_test(sap_ports$a, sap_ports$Treat)
 
 # Fig. 4a (with its own treatment legend)
-p4a <- med_ports %>% filter(k == 3) %>%
+p4a <- sap_ports %>%
   ggplot(aes(Treat, a, colour = Treat)) +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "grey60") +
   geom_jitter(width = 0.08, size = 3, alpha = 0.8) +
@@ -688,18 +691,9 @@ p5d <- ggplot(ch4_gf, aes(datetime, cum_g_m2, colour = Treat, fill = Treat)) +
   guides(colour = "none", fill = "none")                           # treatment legend comes from Fig. 5a
 ```
 
-**Note (other mediation paths, k = 3 days):** the indirect path sap -\>
-SWC -\> CH4 (ab) was marginal (C - R =
-`r sprintf("%.3f", med_tbl$diff_C_minus_R[med_tbl$k == 3 & med_tbl$path == "ab"])`,
-p =
-`r sprintf("%.3f", med_tbl$p[med_tbl$k == 3 & med_tbl$path == "ab"])`)
-and there was no direct sap -\> CH4 effect (c', p =
-`r sprintf("%.3f", med_tbl$p[med_tbl$k == 3 & med_tbl$path == "cp"])`);
-the path dSWC -\> dCH4 (b) had p =
-`r sprintf("%.3f", med_tbl$p[med_tbl$k == 3 & med_tbl$path == "b"])`.
-
 ```{r}
 #| label: fig4-sap-root-effect
+#| fig-cap: "Fig. 4. a) Sap flux vs daily SWC change per chamber; b-c) root effect on CH4 (Control - Root-free, 8-day sums) vs MODIS GPP (b) and sap flux (c)."
 #| fig-width: 17
 #| fig-height: 6.5
 # MAKES: Fig. 4 (panel a = p4a from analysis-swc-tracks-sap; panels b-c made here).
@@ -787,8 +781,8 @@ fig4_checks <- bind_rows(
   coef_tbl(summary(ts_wt)$coefficients,   "-",        "Theil-Sen (water table, m)"))
 write_csv(fig4_gls, file.path(fig_dir, "Fig4_gls_models.csv"))
 write_csv(fig4_checks, file.path(fig_dir, "Fig4_model_checks.csv"))
-knitr::kable(fig4_gls, digits = 4, caption = "Fig. 4b-c: GLS AR1 (the proxy + WT models are drawn)")
-knitr::kable(fig4_checks, digits = 4, caption = "Fig. 4b-c checks, not in the figure: lmrob, OLS, Theil-Sen")
+knitr::kable(fig4_gls, digits = 4, caption = "Statistics of Fig. 4b-c (not a paper table): GLS AR1 models (the proxy + WT models are drawn)")
+knitr::kable(fig4_checks, digits = 4, caption = "Check (not in the paper): Fig. 4b-c with lmrob, OLS and Theil-Sen")
 
 # ---- GLS line: effect of the proxy at the mean water table (wt_z = 0), 95% CI from vcov of the GLS ----
 gls_line <- function(m, x_obs) {
@@ -915,6 +909,7 @@ in `analysis-ch4-gapfill`; c is made in the chunk below.
 
 ```{r}
 #| label: fig5-threshold-exposure-balance
+#| fig-cap: "Fig. 5. a) SWC threshold for CH4 uptake; b) exposure vs response; c) SWC vs water table and the water table at the threshold; d) cumulative CH4."
 #| fig-width: 28
 #| fig-height: 6.5
 # MAKES: Fig. 5 (a, b from analysis-uptake-threshold; c made here; d from analysis-ch4-gapfill).
@@ -944,7 +939,7 @@ wt_thr_tbl <- tibble(Treat  = factor(names(wt_thr), levels = c("Control", "Root-
                      extrapolated = wt_thr < tr_floor)
 
 knitr::kable(wt_thr_tbl, digits = 3,
-             caption = sprintf("Fig. 5c: water table (m) at SWC = %.3f, 95%% CI by resampling ports; measured TR range %.3f to %.3f m",
+             caption = sprintf("Statistics of Fig. 5c (not a paper table): water table (m) at SWC = %.3f, 95%% CI by resampling chambers; measured TR range %.3f to %.3f m",
                                thr, min(d_c$TR), max(d_c$TR)))
 
 # ---- Fig. 5c. SWC ~ water table per treatment (same fits as wt_at_thr); dotted below the sensor floor ----
@@ -1127,7 +1122,7 @@ water table at which each treatment reaches the threshold (Fig. 5c).
 #| label: table1-aeration
 # MAKES: Table 1. NEEDS: aer_tbl (analysis-aeration).
 knitr::kable(aer_tbl, align = "lrrl",
-             caption = "Table 1: the CH4 source-sink threshold in soil-physics units. 95% CI by resampling whole ports (Fig. 5a, 5c).")
+             caption = "Table 1: the CH4 source-sink threshold in soil-physics units. 95% CI by resampling whole chambers (Fig. 5a, 5c).")
 ```
 
 **Result:** at the switch the soil still has
@@ -1211,6 +1206,7 @@ repeated here.
 
 ```{r}
 #| label: figS1-root-effect-swc
+#| fig-cap: "Fig. S1. Soil drying on rain-free days, leaf-off vs leaf-on, Control vs Root-free."
 #| fig-width: 12
 #| fig-height: 5.5
 # MAKES: Fig. S1. NEEDS: pS1a, pS1b (analysis-root-effect-swc).
@@ -1247,6 +1243,7 @@ with roots the soil becomes a sink at a shallower water table.
 
 ```{r}
 #| label: figS2-exposure-wt
+#| fig-cap: "Fig. S2. a) Days below the SWC uptake threshold per chamber; b) CH4 vs TR water table and its zero crossings."
 #| fig-width: 13
 #| fig-height: 5.5
 # MAKES: Fig. S2 (a = pS2a from analysis-uptake-threshold; b made here) and the zero-crossing table (x0_tbl).
@@ -1278,7 +1275,7 @@ x0_tbl <- tibble(Treat = factor(names(x0), levels = c("Control", "Root-free")),
                            extrapolated ~ sprintf("%.0f cm (extrapolated)", x0 * 100),
                            TRUE         ~ sprintf("%.0f cm", x0 * 100)))
 knitr::kable(x0_tbl, digits = 3,
-             caption = "Fig. S2b: water table (m) where CH4 ~ water table crosses zero (sink below), 95% CI by resampling ports")
+             caption = "Statistics of Fig. S2b (not a paper table): water table (m) where CH4 ~ water table crosses zero (sink below), 95% CI by resampling chambers")
 
 # Lines: solid over the measured range (geom_smooth); dotted extension from the lowest measured value down to the crossing
 x_left <- min(-62, 100 * min(x0_tbl$x0[x0_tbl$crossing]) - 5)
@@ -1350,6 +1347,7 @@ scale) and S5 (seasonal scale).
 
 ```{r}
 #| label: figS3-timeline
+#| fig-cap: "Fig. S3. Chronology of the source-to-sink switch: a) CH4, b) SWC, c) TR water table, d) sap flux."
 #| fig-width: 16
 #| fig-height: 12
 # MAKES: Fig. S3 and the chronology table. Also makes wt_d, trt_series, wt_thr_cm and wt_drop (used only here).
@@ -1389,7 +1387,7 @@ chronology <- bind_rows(
   tibble(event = paste("SWC first below", round(thr, 2), "-", swc_cross$Treat), DATE = swc_cross$DATE),
   tibble(event = paste("Cumulative CH4 peak (source -> sink) -", peak$Treat), DATE = peak$DATE)) %>%
   arrange(DATE)
-knitr::kable(chronology, caption = "Chronology of the source -> sink switch")
+knitr::kable(chronology, caption = "Statistics of Fig. S3 (not a paper table): dates of the source -> sink switch")
 
 # Vertical lines drawn in every panel
 vlines <- bind_rows(
@@ -1468,6 +1466,7 @@ slower (seasonal) drivers are in Fig. S5.
 
 ```{r}
 #| label: figS4-watertable-partition
+#| fig-cap: "Fig. S4. Daily scale: share of R2 of the daily TR water-table change per driver (LMG)."
 #| fig-width: 11
 #| fig-height: 5
 # MAKES: Fig. S4 and its LMG table. NEEDS: drivers, lake_d (read-data), win_start, win_end.
@@ -1504,7 +1503,7 @@ lmg_tbl <- bind_rows(
   group_by(proxy) %>% mutate(pct_of_r2 = 100 * share / sum(share)) %>% ungroup() %>%
   mutate(term = recode(term, rain = "Rain", grad_prev = "Exchange with wetland (TR - WTE)",
                        dlake = "Lake Erie change", transp = "Transpiration proxy"))
-knitr::kable(lmg_tbl, digits = 3)
+knitr::kable(lmg_tbl, digits = 3, caption = "Statistics of Fig. S4 (not a paper table): LMG share of R2 per driver, 95% CI from 14-day block bootstrap")
 
 Fig_S4 <- ggplot(lmg_tbl, aes(share, reorder(term, share))) +
   geom_col(fill = "grey60") +
@@ -1572,6 +1571,7 @@ either (p = 0.56).
 
 ```{r}
 #| label: figS5-wt-seasonal-controls
+#| fig-cap: "Fig. S5. Seasonal scale: a) monthly rain and water levels, b) rain-free days, c) rain-free spells."
 #| fig-width: 16
 #| fig-height: 5.5
 # MAKES: Fig. S5 and its tables. NEEDS: drivers (rain, TR, WTE, W, tr_obs, sap_mid, gpp), lake_d, rain_min_mm,
@@ -1601,14 +1601,14 @@ month_tbl <- hyd %>%
             across(any_of("estuary_m"), ~ mean(.x, na.rm = TRUE)),
             sap          = mean(sap_mid, na.rm = TRUE),
             gpp          = mean(gpp, na.rm = TRUE), .groups = "drop")
-knitr::kable(month_tbl, digits = 3, caption = "Monthly rain, water levels (m) and transpiration proxies")
+knitr::kable(month_tbl, digits = 3, caption = "Statistics of Fig. S5a (not a paper table): monthly rain, water levels (m) and transpiration proxies")
 
 rain_test <- wilcox.test(rain ~ leaf, data = hyd)
 rain_leaf <- hyd %>% group_by(leaf) %>%
   summarise(mean_rain_mm_d = mean(rain, na.rm = TRUE), pct_rain_days = 100 * mean(rain >= rain_min_mm, na.rm = TRUE),
             .groups = "drop") %>%
   mutate(wilcox_p = rain_test$p.value)
-knitr::kable(rain_leaf, digits = 3, caption = "Daily rain, leaf-on vs leaf-off (Wilcoxon)")
+knitr::kable(rain_leaf, digits = 3, caption = "Statistics of Fig. S5a (not a paper table): daily rain, leaf-on vs leaf-off (Wilcoxon)")
 
 pS5a <- month_tbl %>%
   ggplot(aes(month)) +
@@ -1645,8 +1645,8 @@ dry_tbl <- dry %>%
   mutate(extra_leafon_cm_d = leafon_cm_d - leafoff_cm_d)
 # Difference in differences TR vs WTE (leaf-on extra drop in TR beyond the placebo well)
 m_did <- lm(dwl ~ leaf * well, data = filter(dry, well %in% c("TR", "WTE")) %>% mutate(well = droplevels(well)))
-knitr::kable(dry_tbl, digits = 3, caption = "Rain-free days: mean daily change (cm/d) per well and leaf period (Wilcoxon)")
-print(round(summary(m_did)$coefficients, 4))           # leaf-on:WTE = how much less WTE drops than TR in leaf-on
+knitr::kable(dry_tbl, digits = 3, caption = "Statistics of Fig. S5b (not a paper table): rain-free days, mean daily change (cm/d) per well and leaf period (Wilcoxon)")
+knitr::kable(round(summary(m_did)$coefficients, 4), caption = "Check (not in the paper): Fig. S5b difference in differences TR vs WTE (leaf-on:WTE = how much less WTE drops than TR in leaf-on)")  # leaf-on:WTE = how much less WTE drops than TR in leaf-on
 
 pS5b <- ggplot(dry, aes(well, dwl * 100, fill = leaf)) +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "grey50") +
@@ -1676,7 +1676,7 @@ spells <- hyd %>%
             .groups = "drop") %>%
   mutate(leaf = if_else(start >= leafon_start & start <= leafon_end, "leaf-on", "leaf-off"),
          sap0 = replace_na(sap, 0))                                       # no sap flux outside the sensor season = ~0
-knitr::kable(spells, digits = 3, caption = "Rain-free spells: recession rate (cm/d) of TR and WTE")
+knitr::kable(spells, digits = 3, caption = "Statistics of Fig. S5c (not a paper table): rain-free spells, recession rate (cm/d) of TR and WTE")
 
 # Sap flux = main model (panel c); GPP (whole year) and the WTE placebo are printed as secondary checks
 m_spell_TR  <- lm(rate_TR  ~ scale(gpp) + scale(grad), data = spells)
@@ -1688,7 +1688,7 @@ spell_tbl <- bind_rows(
   coef_tbl(summary(m_spell_WTE)$coefficients, "GPP",      "WTE rate ~ GPP + head difference (placebo)"),
   coef_tbl(summary(m_spell_sap)$coefficients, "Sap flux", "TR rate ~ sap flux + head difference")) %>%
   filter(term != "(Intercept)")
-knitr::kable(spell_tbl, digits = 4, caption = "Spell recession rate models (cm/d per SD)")
+knitr::kable(spell_tbl, digits = 4, caption = "Statistics of Fig. S5c (not a paper table): spell recession rate models (cm/d per SD)")
 
 cf_sap <- summary(m_spell_sap)$coefficients
 pS5c <- spells %>%
@@ -1726,6 +1726,7 @@ and is not repeated here.)
 
 ```{r}
 #| label: figS6-ch4-swc
+#| fig-cap: "Fig. S6. CH4 vs SWC per treatment."
 #| fig-width: 6.5
 #| fig-height: 5.5
 # MAKES: Fig. S6 (CH4 ~ SWC only; CH4 ~ water table is Fig. S2b). NEEDS: port_slopes (analysis-root-effect-swc), port_daily.
@@ -1752,6 +1753,7 @@ the hidden chunk `analysis-ch4-gapfill`.
 
 ```{r}
 #| label: figS7-gapfill
+#| fig-cap: "Fig. S7. Gap filling of the hourly CH4 flux."
 #| fig-width: 14
 #| fig-height: 7
 # MAKES: Fig. S7. NEEDS: ch4_gf (analysis-ch4-gapfill).
@@ -1778,6 +1780,7 @@ would follow sap flux.
 
 ```{r}
 #| label: figS8-diel
+#| fig-cap: "Fig. S8. Diel cycles of SWC and CH4 per month and treatment."
 #| fig-width: 14
 #| fig-height: 12
 # MAKES: Fig. S8. NEEDS: flux_hour (build-tables), sap (read-data).
@@ -1839,6 +1842,7 @@ d-1); the line is a linear fit, for display only.
 
 ```{r}
 #| label: figS9-modis-vs-sap
+#| fig-cap: "Fig. S9. MODIS GPP vs sap flux (8-day composites)."
 #| fig-width: 6
 #| fig-height: 5
 # MAKES: Fig. S9. NEEDS: sap_daily, gpp_8d (build-tables, read-data).
@@ -1883,7 +1887,7 @@ tibble(method    = c("Linear, cap 0.50 (main)", "GAM", "Robust regression (rlm)"
                      -cf_rlm[[1]] / cf_rlm[[2]],
                      -cf_045[[1]] / cf_045[[2]],
                      -cf_052[[1]] / cf_052[[2]])) %>%
-  knitr::kable(digits = 3)
+  knitr::kable(digits = 3, caption = "Table S1: SWC threshold for CH4 uptake (m3 m-3) with different fitting methods")
 ```
 
 ## Do soil nutrients differ between treatments? (Table S2)
@@ -1916,7 +1920,7 @@ nut_p <- nut_long %>%
 
 nut_tbl <- left_join(nut_summary, nut_p, by = c("Test", "Depth"))
 write_csv(nut_tbl, file.path(fig_dir, "TableS2_nutrients.csv"))
-knitr::kable(nut_tbl, digits = 3)
+knitr::kable(nut_tbl, digits = 3, caption = "Table S2: soil nutrients (uM) per treatment and depth, median (IQR), Welch t-test")
 ```
 
 ## Is the water-table recession compatible in magnitude with transpiration? (Table S3)
@@ -2083,9 +2087,9 @@ knitr::kable(mag_tbl, digits = 2,
                            "or the root-effect range."),
                     AsAg_m2_ha, nrow(cores), nrow(trees), nrow(sap_E), Js_cm_d, Sy_q[1], Sy_q[2], Sy_q[3], nrow(sy_ev),
                     rec_on, rec_extra, rec_sap_SD))
-knitr::kable(sy_vg, digits = 3, caption = "Table S3 (Sy check): specific yield from rain events vs the OWC Transition retention curve (doi:10.1029/2025JG008978, Appendix A5)")
+knitr::kable(sy_vg, digits = 3, caption = "Check for Table S3 (not a separate table): Sy check, specific yield from rain events vs the OWC Transition retention curve (doi:10.1029/2025JG008978, Appendix A5)")
 knitr::kable(select(prof, depth_cm, top_cm, bottom_cm, `leaf-off`, `leaf-on`, leafon_mm_d, extra_mm_d, cr_scaled_mm_d, cr_upper_mm_d),
-             digits = 4, caption = "Table S3 (detail): Control drying per layer (SWC change in m3 m-3 d-1; fluxes in mm/d)")
+             digits = 4, caption = "Check for Table S3 (not a separate table): Control drying per layer (SWC change in m3 m-3 d-1; fluxes in mm/d)")
 
 # ---- 6. Spell model of Fig. S5c: leaf-on only and leaf as covariate, unweighted and weighted by spell length ----
 sp_sap <- filter(sp_ok, is.finite(sap), is.finite(grad))
@@ -2099,7 +2103,7 @@ spell_fits <- list(
   "Leaf as covariate, weighted"            = lm(rate_TR ~ scale(sap) + leaf + scale(grad), data = sp_sap, weights = n_days))
 spell_check <- imap_dfr(spell_fits, ~ coef_tbl(summary(.x)$coefficients, "Sap flux", .y) %>%
                           filter(term != "(Intercept)") %>% mutate(n = nobs(.x)))
-knitr::kable(spell_check, digits = 3, caption = "Table S3 (continued): spell recession rate (cm/d per SD) ~ sap flux, sensitivity of Fig. S5c")
+knitr::kable(spell_check, digits = 3, caption = "Check for Table S3 (not a separate table): spell recession rate (cm/d per SD) ~ sap flux, sensitivity of Fig. S5c")
 ```
 
 # Model quality checks (NOT for the paper)
@@ -2110,6 +2114,7 @@ only. To leave this section out of the render, change `eval: true` to
 
 ```{r}
 #| label: model-quality-checks
+#| fig-cap: "Check (not in the paper): residuals of the Fig. 4b-c GLS models."
 #| eval: true
 # ---- Fig. 4b-c models: fit, residuals of the GLS, influence ----
 res_gpp <- residuals(gls_gpp, type = "normalized")     # residuals after removing the AR1 structure
@@ -2127,7 +2132,7 @@ fig4_quality <- tibble(
                      Box.test(res_sap, lag = 3, type = "Ljung-Box")$p.value),               # > 0.05 = no autocorrelation left
   max_cook       = c(max(cooks.distance(ols_gpp)), max(cooks.distance(ols_sap))),
   n_cook_gt_4_n  = c(sum(cooks.distance(ols_gpp) > 4 / nrow(d_diff)), sum(cooks.distance(ols_sap) > 4 / nrow(d_sap8))))
-knitr::kable(fig4_quality, digits = 3, caption = "Fig. 4b-c models")
+knitr::kable(fig4_quality, digits = 3, caption = "Check (not in the paper): fit of the Fig. 4b-c models")
 
 # Composites the robust regression downweights (weight < 0.5) or with high Cook's distance (> 4/n)
 influence_tbl <- bind_rows(
@@ -2138,7 +2143,7 @@ influence_tbl <- bind_rows(
   group_by(proxy) %>%
   filter(robust_weight < 0.5 | cook > 4 / n()) %>%
   ungroup()
-knitr::kable(influence_tbl, digits = 3, caption = "Influential / downweighted composites")
+knitr::kable(influence_tbl, digits = 3, caption = "Check (not in the paper): influential or downweighted composites of Fig. 4b-c")
 
 # Leave-one-out: water-table coefficient of the GLS when each composite is dropped in turn
 loo_wt <- tibble()
@@ -2159,7 +2164,7 @@ loo_wt %>%
   summarise(n_fits = n(), b_wt_min = min(b_wt), b_wt_max = max(b_wt),
             same_sign = all(sign(b_wt) == sign(b_wt[1])), p_wt_max = max(p_wt),
             dropped_at_p_max = dropped[which.max(p_wt)], .groups = "drop") %>%
-  knitr::kable(digits = 4, caption = "Leave-one-out water-table coefficient (GLS)")
+  knitr::kable(digits = 4, caption = "Check (not in the paper): leave-one-out water-table coefficient of the Fig. 4b-c GLS")
 
 # Residual plots of the two GLS models (normalised residuals vs fitted and over time)
 bind_rows(tibble(proxy = "GPP", DATE = as.numeric(d_diff$DATE), fitted = fitted(gls_gpp), resid = res_gpp),
@@ -2196,5 +2201,5 @@ swc_band <- port_daily %>%
             last_day       = suppressWarnings(max(DATE[swc >= 0.22 & swc <= 0.24], na.rm = TRUE)),
             longest_flat_run_days = max(run_len),
             .groups = "drop")
-knitr::kable(swc_band, digits = 3, caption = "SWC near 0.23: days per port and longest flat run")
+knitr::kable(swc_band, digits = 3, caption = "Check (not in the paper): SWC near 0.23, days per chamber and longest flat run")
 ```
