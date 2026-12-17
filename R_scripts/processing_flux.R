@@ -182,7 +182,32 @@ message(nrow(flux_licor_qc_port), " measurements | ", min(flux_licor_qc_port$DAT
         max(flux_licor_qc_port$DATE), " | time zone ", tz(flux_licor_qc_port$datetime))
 flux_licor_qc_port %>% count(PORT, Treat) %>% print()
 
-# 6. Save 
+# 6. CH4 spike removal
+# Spike detection adapted from Papale et al. (2006), Biogeosciences 3: 571-583, doi:10.5194/bg-3-571-2006,
+# with z = 4 (their default). Adaptation: the median absolute deviation (MAD) is computed on the raw CH4 flux
+# of each chamber in each calendar week, not on the double difference of consecutive values used by Papale et al.
+# A measurement is a spike if |FCH4 - weekly median of the chamber| > 4 x weekly MAD of the chamber.
+n_obs_all <- nrow(flux_licor_qc_port)                                 # measurements before despiking
+
+flux_licor_qc_port <- flux_licor_qc_port %>%
+  mutate(week = floor_date(datetime, "week")) %>%                     # calendar week of each measurement
+  group_by(PORT, week) %>%                                            # one chamber, one week
+  mutate(median_week = median(FCH4, na.rm = TRUE),                    # weekly median of the chamber
+         mad_week    = mad(FCH4, na.rm = TRUE),                       # weekly MAD of the chamber (R default, x 1.4826)
+         spike       = mad_week > 0 & abs(FCH4 - median_week) > 4 * mad_week) %>%   # z = 4
+  ungroup()
+
+n_spike <- sum(flux_licor_qc_port$spike, na.rm = TRUE)                # measurements flagged as spikes
+
+flux_licor_qc_port <- flux_licor_qc_port %>%
+  filter(is.na(spike) | !spike) %>%                                   # spikes removed (NA = no MAD, kept)
+  select(-week, -median_week, -mad_week, -spike)
+
+cat("CH4 measurements observed:", n_obs_all, "\n")
+cat("Removed as spikes (z = 4):", n_spike, sprintf("(%.1f%%)", 100 * n_spike / n_obs_all), "\n")
+cat("Kept:", nrow(flux_licor_qc_port), "\n")
+
+# 7. Save 
 # Parquet: ~4 MB instead of ~20 MB as CSV, and it keeps the time zone (Etc/GMT+5), dates
 # and factors. Read it with arrow::read_parquet(here::here("data", "soil_flux_licor", "processing_outputs", "flux_licor_qc_port.parquet")).
 out_file <- file.path(out_dir, "flux_licor_qc_port.parquet")

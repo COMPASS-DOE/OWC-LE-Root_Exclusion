@@ -58,24 +58,6 @@ excluded: the leaf-off treatment difference is used as its upper bound.
 Inference always uses the port as the experimental unit (all 70 ways of
 assigning 4 of the 8 ports to Control, or whole ports resampled).
 
-**Data note:** the SWC sensor of port 6 (Root-free) was stuck at about
-0.23 m3 m-3 from 20 November 2024 to 14 January 2025 (15 days in a row
-with the same value while the water table was near the surface). Its SWC
-for these dates is removed from all analyses; the hourly CH4 of these
-dates is kept in Figs [-@fig-timeseries], S[-@sfig-season], [-@fig-threshold]a and S[-@sfig-gapfill], but these port-days drop out of
-the daily SWC-CH4 analyses.
-
-**CH4 classes (minimum detectable flux, MDF):** MDF = 0.1 nmol m-2 s-1
-(Christiansen et al. 2015; LI-8200-104 chamber on a 10 cm collar,
-LI-7810, 60 s closure). Daily CH4 of each port is classed as sink (\<
--0.1), not detectable (\|F\| \<= 0.1) or source (\> 0.1). The classes
-are used only in the pathway models (@fig-pathways, sink vs not sink; Tables
-S[-@stbl-pathway-aic]-S[-@stbl-sem-sensitivity], with a no-MDF and a three-class ordinal check). Every other
-analysis (thresholds, exposure, cumulative CH4, GLS) uses the measured
-values.
-
-
-
 ```{r}
 #| label: setup
 #| include: false
@@ -149,6 +131,8 @@ port_treatment <- read_csv(here("Design", "port_treatment.csv"), show_col_types 
                            levels = c("Control", "Root-free")))
 
 # ---- Chamber fluxes (processing_flux.R): one row per measurement ----
+# CH4 spikes are already removed in processing_flux.R (section 6: weekly MAD per chamber, z = 4,
+# adapted from Papale et al. 2006, doi:10.5194/bg-3-571-2006); the number removed is printed there.
 # FCH4 in nmol m-2 s-1, FCO2 in umol m-2 s-1, SWC_1 and TS_1 = sensors at 5 cm.
 flux <- read_parquet(here("data", "soil_flux_licor", "processing_outputs", "flux_licor_qc_port.parquet")) %>%
   mutate(datetime = with_tz(datetime, tz_l),
@@ -190,13 +174,14 @@ redox <- read_csv(here("data", "redox", "Redox_root_OWC_2024_all.csv"), show_col
 nut <- read.csv(here("data", "nutrients", "nutrient_combined.csv"))   # wide: Treatment, Depth_cm, <nutrient>_Conc_uM (stbl-nutrients)
 ```
 
+
 ```{r}
 #| label: build-tables
 #| include: false
 # QUESTION: -
 # ANALYSIS: builds the hourly treatment table, daily drivers and the daily SWC/CH4 table per port (port_daily)
 # RESULT:   -
-# ---- Hourly treatment table: median and IQR of the 4 ports (fig-timeseries, sfig-season, sfig-diel; gap filling of fig-gls a-b, fig-threshold a, sfig-chronology, sfig-gapfill) ----
+# ---- Hourly treatment table: median and IQR of the 4 ports, observed data only (fig-timeseries, sfig-season, sfig-diel). Gap filling is per chamber in analysis-ch4-gapfill ----
 flux_hour <- flux %>%
   group_by(datetime, season, Treat) %>%
   summarise(FCH4 = median(FCH4, na.rm = TRUE), FCH4_iqr = IQR(FCH4, na.rm = TRUE),
@@ -424,7 +409,7 @@ p5a <- ggplot(d_all, aes(swc, fch4, colour = Treat)) +
   geom_abline(intercept = coef(m0)[[1]], slope = coef(m0)[[2]]) +
   coord_cartesian(ylim = c(-4, 6.5)) +
   labs(x = swc_lab, y = ch4_lab,
-       subtitle = sprintf("Uptake below SWC = %.2f (95%% CI %.2f-%.2f)", thr, ci_thr[1], ci_thr[2]))
+       subtitle = sprintf("Uptake below SWC = %.2f\n(95%% CI %.2f-%.2f)", thr, ci_thr[1], ci_thr[2]))
 pS2a <- ggplot(exposure, aes(Treat, frac_below * 100, colour = Treat)) +
   geom_point(size = 3, position = position_jitter(width = 0.08, seed = 1)) +
   stat_summary(fun = mean, geom = "crossbar", width = 0.4) +
@@ -460,29 +445,56 @@ p5b <- ggplot(decomp_long, aes(Treat, fch4, colour = Treat)) +
 #| label: analysis-ch4-gapfill
 #| include: false
 # QUESTION: What is the cumulative CH4 balance of each treatment?
-# ANALYSIS: hourly treatment medians gap filled (linear <= 23 h, monthly median for longer gaps), cumulative sum
-# RESULT:   Control net sink, Root-free net source (treatment medians -0.26 vs +0.07 g CH4 m-2)
-# MAKES: p5d = fig-threshold a (cumulative CH4). ch4_gf (gap-filled hourly CH4) is also used in fig-gls a-b, sfig-chronology and sfig-gapfill.
-# Hourly treatment medians in nmol m-2 h-1 (x 3600), on a complete hourly grid; |FCH4| >= 250 nmol m-2 s-1 dropped
-ch4_gf <- expand_grid(Treat = factor(c("Control", "Root-free"), levels = c("Control", "Root-free")),
-                      datetime = seq(study_start, study_end, by = "1 hour")) %>%
-  left_join(flux_hour %>% filter(abs(FCH4) < 250) %>% transmute(Treat, datetime, obs = FCH4 * 3600),
-            by = c("Treat", "datetime")) %>%
-  group_by(Treat) %>%
+# ANALYSIS: ONE gap filling, per chamber: hourly CH4 of each chamber filled (linear <= 23 h, monthly median of
+#           that chamber for longer gaps) and summed. Everything that adds CH4 over time (cumulative, 8-day totals,
+#           chronology) comes from these chamber series. Analyses that compare observations (hourly/daily medians,
+#           SWC-CH4, threshold, diel) keep using the observed data only, with no imputed values.
+# RESULT:   Control net sink, Root-free net source (median of chamber totals; see port_totals)
+# MAKES: port_gf (gap-filled hourly CH4 per chamber), ch4_gf (treatment median and range of the chamber
+#        cumulatives), port_totals + cum_test (chamber totals, port randomization), p5d = fig-threshold a.
+#        port_gf is also used in fig-gls a-b (8-day totals) and sfig-gapfill; ch4_gf in sfig-chronology.
+# 1. Hourly CH4 per chamber in nmol m-2 h-1 (x 3600); spikes already removed in processing_flux.R
+port_hour <- flux %>%
+  filter(!is.na(FCH4)) %>%
+  mutate(datetime = floor_date(datetime, "hour")) %>%
+  group_by(PORT, Treat, datetime) %>%
+  summarise(obs = median(FCH4, na.rm = TRUE) * 3600, .groups = "drop")
+
+# 2. Complete hourly grid per chamber, gap filling, cumulative sum per chamber
+port_gf <- expand_grid(port_treatment,
+                       datetime = seq(floor_date(study_start, "hour"), study_end, by = "1 hour")) %>%
+  left_join(port_hour, by = c("PORT", "Treat", "datetime")) %>%
+  group_by(PORT) %>%
   mutate(linear = zoo::na.approx(obs, x = as.numeric(datetime), maxgap = 23, na.rm = FALSE)) %>%
-  group_by(Treat, month = month(datetime)) %>%
+  group_by(PORT, month = month(datetime)) %>%
   mutate(monthly = median(obs, na.rm = TRUE)) %>%
   ungroup() %>%
   mutate(filled   = coalesce(linear, monthly),
          gap_type = case_when(!is.na(obs) ~ "Observed", !is.na(linear) ~ "Linear interpolation", TRUE ~ "Monthly median")) %>%
-  group_by(Treat) %>%
+  group_by(PORT) %>%
   mutate(cum_g_m2 = cumsum(replace_na(filled, 0)) * 16 * 1e-9) %>%    # nmol -> g CH4 (16 g mol-1)
   ungroup()
 
-totals <- ch4_gf %>% group_by(Treat) %>% summarise(total = last(cum_g_m2))
+# 3. Chamber totals (mg CH4 m-2) and % of hours observed / filled; Control - Root-free by port randomization
+port_totals <- port_gf %>%
+  group_by(PORT, Treat) %>%
+  summarise(total_mg   = last(cum_g_m2) * 1000,
+            pct_obs    = 100 * mean(gap_type == "Observed"),
+            pct_linear = 100 * mean(gap_type == "Linear interpolation"),
+            pct_month  = 100 * mean(gap_type == "Monthly median"), .groups = "drop") %>%
+  arrange(PORT)
+cum_test <- perm_test(port_totals$total_mg, port_totals$Treat, "two.sided")
+totals <- port_totals %>% group_by(Treat) %>%
+  summarise(median = median(total_mg), min = min(total_mg), max = max(total_mg), .groups = "drop")
+print(port_totals); print(totals); print(cum_test)
+
+# 4. Treatment cumulative = median of the 4 chamber cumulatives (band = range of the 4 chambers)
+ch4_gf <- port_gf %>%
+  group_by(Treat, datetime) %>%
+  summarise(cum_min = min(cum_g_m2), cum_max = max(cum_g_m2), cum_g_m2 = median(cum_g_m2), .groups = "drop")   # min/max before median (summarise reuses names)
 
 p5d <- ggplot(ch4_gf, aes(datetime, cum_g_m2, colour = Treat, fill = Treat)) +
-  geom_area(alpha = 0.2, position = "identity", linewidth = 0.4) +     # shaded area down to zero
+  geom_area(alpha = 0.2, position = "identity", linewidth = 0.4) +     # shaded area down to zero (display only)
   geom_line(linewidth = 1) +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "darkgray") +
   geom_vline(xintercept = season_dates, linetype = "dashed", colour = "darkgray") +
@@ -490,7 +502,8 @@ p5d <- ggplot(ch4_gf, aes(datetime, cum_g_m2, colour = Treat, fill = Treat)) +
   scale_fill_manual(values = treatment_colors) +
   scale_x_datetime(limits = c(study_start, study_end), date_breaks = "1 month", date_labels = "%b") +
   labs(x = NULL, y = bquote(atop("Cumulative" ~ CH[4] ~ "flux", (g ~ CH[4] ~ m^{-2}))), colour = NULL, fill = NULL,
-       subtitle = sprintf("Total: Control %.2f, Root-free %.2f g CH4 m-2", totals$total[1], totals$total[2])) +
+       subtitle = sprintf("Total (median of chambers):\nControl %.0f, Root-free %.0f mg CH4 m-2, p = %.3f",
+                          totals$median[1], totals$median[2], cum_test$p)) +   # range per chamber in totals / gap-fill table
   guides(colour = "none", fill = "none")                           # treatment legend comes from fig-threshold b
 ```
 
@@ -869,7 +882,7 @@ threshold (exposure, Fig. S[-@sfig-exposure]b). Panels are in the order they are
 Results text.
 
 **What it does:** (a) **Annual balance.** Cumulative CH4 per treatment
-over the study after gap filling (@sfig-gapfill).
+over the study: hourly CH4 gap filled per chamber (@sfig-gapfill), line = median of the 4 chamber cumulatives (shading to zero for display only); subtitle = median of the chamber totals and port randomization; the range of the chamber totals is in the table of Fig. S[-@sfig-gapfill].
 
 (b) **SWC threshold.** Below which soil moisture does
 the soil take up CH4? Zero crossing of a linear CH4 \~ SWC fit on the
@@ -981,7 +994,7 @@ Fig_4_main
 # Not by lowering the water table: the root effect on CH4 follows the water table, not plant activity (@fig-gls)
 
 **What it does:** root effect on CH4 (Control - Root-free, sum of the
-gap-filled hourly CH4 in each MODIS 8-day composite, complete
+gap-filled hourly CH4 of each chamber in each MODIS 8-day composite, treatment median of the 4 chambers, complete
 composites only; more negative = more uptake with roots) against (a)
 the 8-day mean of the daily midday sap flux (composites with \>= 5 sap
 days) and (b) MODIS GPP (8-day total), coloured by the 8-day mean TR
@@ -1001,24 +1014,27 @@ the water table as a covariate. MODIS GPP vs sap flux is @sfig-modis.
 # ANALYSIS: GLS AR1 of 8-day C-R CH4 ~ sap (or MODIS GPP) + water table; lmrob, OLS, Theil-Sen as checks
 # RESULT:   sap alone p = 0.01; with WT only WT remains (WT p = 0.010, sap p = 0.175; GPP p = 0.31, WT p < 0.001)
 # MAKES: fig-gls (a = p4c, sap flux; b = p4b, MODIS GPP). sfig-root-drying c (p4a) is drawn in the sfig-root-drying chunk.
-# Root effect on CH4 = Control - Root-free, sum of the gap-filled hourly CH4 (ch4_gf) within each
-# MODIS 8-day composite, vs MODIS GPP and vs sap flux (8-day mean of the daily midday sap flux).
+# Root effect on CH4 = Control - Root-free, treatment medians of the per-chamber sums of the gap-filled
+# hourly CH4 (port_gf) within each MODIS 8-day composite, vs MODIS GPP and vs sap flux (8-day mean of the daily midday sap flux).
 # Colour = 8-day mean TR water table; shape = season (by month). Only GLS AR1 is drawn and reported in
 # the figure; lmrob, OLS R2 and Theil-Sen are printed as checks.
-# NEEDS: ch4_gf (analysis-ch4-gapfill), gpp_8d, sap_daily, wells_daily.
+# NEEDS: port_gf (analysis-ch4-gapfill), gpp_8d, sap_daily, wells_daily.
 # Also makes coef_tbl, used again in sfig-wt-seasonal and stbl-water-fluxes.
 
 # Each day takes the start date of its MODIS composite (NA before the first composite)
 comp_starts <- sort(unique(gpp_8d$DATE))
 to_comp <- function(d) { i <- findInterval(d, comp_starts); if_else(i > 0, comp_starts[pmax(i, 1)], as.Date(NA)) }
 
-# 8-day CH4 total per treatment (g CH4 m-2 per composite); ch4_gf$filled is in nmol m-2 h-1
-ch4_8d <- ch4_gf %>%
+# 8-day CH4 total per chamber (g CH4 m-2 per composite, from port_gf$filled in nmol m-2 h-1),
+# then the treatment median of the 4 chambers
+ch4_8d <- port_gf %>%
   mutate(DATE = to_comp(as_date(datetime))) %>%
   filter(!is.na(DATE)) %>%
-  group_by(Treat, DATE) %>%
+  group_by(PORT, Treat, DATE) %>%
   summarise(ch4_g = sum(filled, na.rm = TRUE) * 16e-9, n_hours = n(), .groups = "drop") %>%
   filter(n_hours >= 7 * 24) %>%                                   # drops incomplete composites at the ends
+  group_by(Treat, DATE) %>%
+  summarise(ch4_g = median(ch4_g), .groups = "drop") %>%
   left_join(gpp_8d %>% transmute(DATE, gpp_8d_total = gpp * 8), by = "DATE")   # gpp is g C m-2 d-1
 
 # Sap flux: mean of the daily midday sap flux in each composite (composites with >= 5 days)
@@ -1346,10 +1362,13 @@ is the only mechanism (a rhizosphere-substrate effect, Subke et al.
 
 ## How was the hourly CH4 flux gap filled? (@sfig-gapfill)
 
-**What it does:** shows observed hourly treatment medians (hours with
-\|CH4\| \>= 250 nmol m-2 s-1 removed first) and the filled hours (linear
-interpolation for gaps of up to 23 h, monthly median of the treatment
-for longer gaps) used in Figs [-@fig-gls]a-b, [-@fig-threshold]a and S[-@sfig-chronology]. Gap filling is done in
+**What it does:** shows the observed hourly CH4 of each chamber (after the spike removal in `processing_flux.R`; the y axis is cut at
++/- 20000 nmol m-2 h-1 for display only) and the filled hours (linear
+interpolation for gaps of up to 23 h, monthly median of that chamber
+for longer gaps). This is the only gap filling in the analysis; it is
+used only where CH4 is summed over time (treatment cumulative = median
+of the 4 chamber cumulatives; 8-day totals = treatment median of the
+chamber sums), in used in Figs [-@fig-gls]a-b, [-@fig-threshold]a and S[-@sfig-chronology]. Gap filling is done in
 the hidden chunk `analysis-ch4-gapfill`.
 
 ```{r}
@@ -1357,29 +1376,44 @@ the hidden chunk `analysis-ch4-gapfill`.
 # QUESTION: How was the hourly CH4 gap filled?
 # ANALYSIS: observed vs filled hours (linear <= 23 h, monthly median)
 # RESULT:   method figure (cited in Methods)
-# MAKES: sfig-gapfill. NEEDS: ch4_gf (analysis-ch4-gapfill).
-Fig_S10 <- ggplot(ch4_gf, aes(datetime, filled, colour = gap_type)) +
-  geom_point(size = 0.4) +
-  facet_wrap(~ Treat, ncol = 1) +
+# MAKES: sfig-gapfill (per chamber) and the table of observed/filled hours per chamber.
+# NEEDS: port_gf, port_totals (analysis-ch4-gapfill).
+Fig_S10 <- port_gf %>%
+  mutate(chamber = factor(paste0("Chamber ", PORT, " (", Treat, ")"),
+                          levels = paste0("Chamber ", port_totals$PORT, " (", port_totals$Treat, ")"))) %>%
+  ggplot(aes(datetime, filled, colour = gap_type)) +
+  geom_point(size = 0.3) +
+  facet_wrap(~ chamber, ncol = 2) +
   geom_vline(xintercept = season_dates, linetype = "dashed", colour = "darkgray") +
   scale_colour_manual(values = c(Observed = "black", `Linear interpolation` = "red", `Monthly median` = "blue")) +
   scale_x_datetime(limits = c(study_start, study_end), date_breaks = "1 month", date_labels = "%b") +
   coord_cartesian(ylim = c(-20000, 20000)) +
   labs(x = NULL, y = bquote(CH[4] ~ "flux" ~ (nmol ~ m^{-2} ~ h^{-1})), colour = NULL) +
   theme(panel.grid = element_blank(), legend.position = "top", strip.text = element_text(size = 13))
-ggsave(file.path(fig_dir, "FigS10_ch4_gapfill.png"), Fig_S10, width = 14, height = 7, dpi = 300, bg = "white")
+ggsave(file.path(fig_dir, "FigS10_ch4_gapfill.png"), Fig_S10, width = 14, height = 12, dpi = 300, bg = "white")
+
+# Table: % of hours observed / linear / monthly median and total CH4 per chamber (mg CH4 m-2)
+gapfill_tbl <- port_totals %>%
+  transmute(Chamber = PORT, Treatment = Treat,
+            `Observed (%)` = round(pct_obs, 1), `Linear <= 23 h (%)` = round(pct_linear, 1),
+            `Monthly median (%)` = round(pct_month, 1), `Total (mg CH4 m-2)` = round(total_mg, 0))
 ```
 
 ::: {#sfig-gapfill}
 ```{r}
 #| fig-width: 14
-#| fig-height: 7
+#| fig-height: 12
 #| echo: false
 Fig_S10
 ```
 
-Gap filling of the hourly CH4 flux.
+Gap filling of the hourly CH4 flux, per chamber.
 :::
+
+```{r}
+#| echo: false
+knitr::kable(gapfill_tbl, caption = sprintf("Hours observed and gap filled per chamber, and total CH4 over the study (Control - Root-free: p = %.3f, port randomization, two-sided).", cum_test$p))
+```
 
 ## Do soil moisture and CH4 flux differ between Control and Root-free chambers in each season? (@sfig-season)
 
