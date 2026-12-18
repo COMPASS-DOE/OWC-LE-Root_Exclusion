@@ -181,13 +181,21 @@ nut <- read.csv(here("data", "nutrients", "nutrient_combined.csv"))   # wide: Tr
 # QUESTION: -
 # ANALYSIS: builds the hourly treatment table, daily drivers and the daily SWC/CH4 table per port (port_daily)
 # RESULT:   -
-# ---- Hourly treatment table: median and IQR of the 4 ports, observed data only (fig-timeseries, sfig-season, sfig-diel). Gap filling is per chamber in analysis-ch4-gapfill ----
+# Hourly treatment table: median and IQR of the 4 ports, observed data only (fig-timeseries, sfig-season, sfig-diel). Gap filling is per chamber in analysis-ch4-gapfill 
+
 flux_hour <- flux %>%
-  group_by(datetime, season, Treat) %>%
-  summarise(FCH4 = median(FCH4, na.rm = TRUE), FCH4_iqr = IQR(FCH4, na.rm = TRUE),
-            FCO2 = median(FCO2, na.rm = TRUE), FCO2_iqr = IQR(FCO2, na.rm = TRUE),
-            SWC  = median(SWC_1, na.rm = TRUE), SWC_iqr = IQR(SWC_1, na.rm = TRUE),
-            TS   = median(TS_1, na.rm = TRUE), .groups = "drop")
+  group_by(datetime, season, PORT, Treat) %>%                               
+  # 1. hourly median of each chamber
+  summarise(FCH4 = median(FCH4, na.rm = TRUE), 
+            FCO2 = median(FCO2, na.rm = TRUE),
+            SWC_1 = median(SWC_1, na.rm = TRUE), 
+            TS_1 = median(TS_1, na.rm = TRUE), .groups = "drop") %>%
+  group_by(datetime, season, Treat) %>%  
+  # 2. median and IQR of the chambers
+  summarise(FCH4_iqr = IQR(FCH4, na.rm = TRUE), FCH4 = median(FCH4, na.rm = TRUE),
+            FCO2_iqr = IQR(FCO2, na.rm = TRUE), FCO2 = median(FCO2, na.rm = TRUE),
+            SWC_iqr  = IQR(SWC_1, na.rm = TRUE), SWC = median(SWC_1, na.rm = TRUE),
+            TS = median(TS_1, na.rm = TRUE), .groups = "drop")
 
 # ---- Daily rain (NA on days with fewer than 20 hours of data) and VPD ----
 met_daily <- wx %>%
@@ -417,8 +425,8 @@ pS2a <- ggplot(exposure, aes(Treat, frac_below * 100, colour = Treat)) +
   labs(x = NULL, y = "Days below threshold (%)",
        subtitle = sprintf("C - R = %.0f pp, p = %.3f", test_exposure$diff_C_minus_R * 100, test_exposure$p))
 # sfig-exposure b: exposure vs response, one point per port, bar = treatment mean
-part_lab <- c(Observed = "Observed\nmean CH4\nof each port\n",
-              Exposure = "Exposure\nCH4 expected from the\nport's own SWC\n(common curve)",
+part_lab <- c(Observed = "Observed\nmean CH4\nof each chamber\n",
+              Exposure = "Exposure\nCH4 expected from the\nchamber's own SWC\n(common curve)",
               Response = "Response\nobserved - expected\n(same SWC,\ndifferent CH4?)")
 p_lab <- function(p) if (p < 0.001) "p < 0.001" else sprintf("p = %.3f", p)
 decomp_long <- decomp %>%
@@ -434,8 +442,8 @@ p5b <- ggplot(decomp_long, aes(Treat, fch4, colour = Treat)) +
   facet_wrap(~ part, nrow = 1) +
   scale_y_continuous(expand = expansion(mult = c(0.05, 0.2))) +
   guides(colour = "none") +
-  labs(x = NULL, y = bquote("Mean" ~ CH[4] ~ "flux per port" ~ (nmol ~ m^{-2} ~ s^{-1})),
-       subtitle = sprintf("Exposure %s, response %s (port randomization)\nRoots change how often the soil is dry, not how CH4 responds to it",
+  labs(x = NULL, y = bquote("Mean" ~ CH[4] ~ "flux per chamber" ~ (nmol ~ m^{-2} ~ s^{-1})),
+       subtitle = sprintf("Exposure %s, response %s (chamber randomization)\nRoots change how often the soil is dry, not how CH4 responds to it",
                           p_lab(p_expo), p_lab(p_resp))) +
   theme(strip.background = element_blank(), axis.text.x = element_blank(), axis.ticks.x = element_blank())
 
@@ -882,34 +890,34 @@ threshold (exposure, Fig. S[-@sfig-exposure]b). Panels are in the order they are
 Results text.
 
 **What it does:** (a) **Annual balance.** Cumulative CH4 per treatment
-over the study: hourly CH4 gap filled per chamber (@sfig-gapfill), line = median of the 4 chamber cumulatives (shading to zero for display only); subtitle = median of the chamber totals and port randomization; the range of the chamber totals is in the table of Fig. S[-@sfig-gapfill].
+over the study: hourly CH4 gap filled per chamber (@sfig-gapfill), line = median of the 4 chamber cumulatives (shading to zero for display only); subtitle = median of the chamber totals and chamber randomization; the range of the chamber totals is in the table of Fig. S[-@sfig-gapfill].
 
 (b) **SWC threshold.** Below which soil moisture does
 the soil take up CH4? Zero crossing of a linear CH4 \~ SWC fit on the
-daily CH4 and SWC of every port-day (all 8 ports pooled, port-days with
-SWC \< 0.50 in the fit; all port-days drawn); vertical line = threshold,
-grey band = 95% CI by resampling whole ports. Pooling is justified
+daily CH4 and SWC of every chamber-day (all 8 chambers pooled, chamber-days with
+SWC \< 0.50 in the fit; all chamber-days drawn); vertical line = threshold,
+grey band = 95% CI by resampling whole chambers. Pooling is justified
 because the CH4 \~ SWC slope does not differ between treatments (@sfig-ch4-swc).
 
 (c) **Water table at the SWC threshold.** Linear SWC \~ TR water table
-    per treatment on all port-days with the water table measured (points
-    = those port-days). Each line is solved for the SWC threshold of (b)
+    per treatment on all chamber-days with the water table measured (points
+    = those chamber-days). Each line is solved for the SWC threshold of (b)
     (horizontal dashed line): the dashed vertical line and diamond of
     each treatment mark the water table at which that treatment reaches
     the threshold. Dotted = extrapolation below the water-table sensor
-    (grey area). The 95% CIs (resampling ports within each treatment,
+    (grey area). The 95% CIs (resampling chambers within each treatment,
     with a bootstrap value of the SWC threshold) are in the table below
     the figure, not drawn. The subtitle gives the coupling test
-    (per-port SWC \~ water table slopes, Control - Root-free, port
+    (per-chamber SWC \~ water table slopes, Control - Root-free, chamber
     randomization, one-sided). **Result:** Control reaches the threshold
-    at about -14 cm and Root-free only at about -57 cm (extrapolated);
+    at about -13 cm and Root-free only at about -55 cm (extrapolated);
     SWC follows the water table more strongly with roots (p = 0.014).
     The 95% CIs of the two threshold values do not overlap (Control
-    about -20 to -7 cm, Root-free about -111 to -26 cm; table below the
+    about -20 to -6 cm, Root-free about -107 to -24 cm; table below the
     figure), but the Root-free value is extrapolated below the sensor, so
     the shift rests mainly on the coupling test.
 
-**Caveats:** one site; 4 ports per treatment (the smallest possible p is
+**Caveats:** one site; 4 chambers per treatment (the smallest possible p is
 0.014); the Root-free threshold in (c) lies below the sensor and is an
 extrapolation with a wide CI.
 
@@ -921,7 +929,7 @@ vs response panel is Fig. S[-@sfig-exposure]b.
 #| label: make-fig-threshold
 # QUESTION: At what water table does each treatment reach the SWC threshold?
 # ANALYSIS: per-treatment lm SWC ~ WT solved at the SWC threshold; CI by resampling ports within treatment
-# RESULT:   Control reaches SWC 0.47 at WT ~ -14 cm (-20 to -7), Root-free at ~ -57 cm (-111 to -26, extrapolated)
+# RESULT:   Control reaches SWC 0.47 at WT ~ -13 cm (-20 to -6), Root-free at ~ -55 cm (-107 to -24, extrapolated)
 # MAKES: fig-threshold (a = p5d from analysis-ch4-gapfill; b = p5a from analysis-uptake-threshold; c = p5c made here). p5b is sfig-exposure b.
 # Also makes wt_thr, wt_thr_tbl, d_c (water table at the SWC threshold), used in sfig-chronology.
 # NEEDS: p5a, p5b, thr, boot_thr (analysis-uptake-threshold), p5d (analysis-ch4-gapfill),
@@ -991,6 +999,19 @@ ggsave(file.path(fig_dir, "Fig4_balance_threshold_wt.png"), Fig_4_main, width = 
 Fig_4_main
 ```
 
+```{r}
+#| echo: false
+# Cumulative CH4 balance per treatment over the study (from the chamber totals, port_totals; analysis-ch4-gapfill)
+cum_balance <- port_totals %>%
+  group_by(Treatment = Treat) %>%
+  summarise(`Median (mg CH4 m-2)` = round(median(total_mg)),
+            `IQR`                 = sprintf("%.0f to %.0f", quantile(total_mg, 0.25), quantile(total_mg, 0.75)),
+            `Range`               = sprintf("%.0f to %.0f", min(total_mg), max(total_mg)),
+            `n chambers`          = n(), .groups = "drop")
+knitr::kable(cum_balance, caption = sprintf("Check: cumulative CH4 balance per treatment over the study (4 chambers each; Control - Root-free p = %.3f, chamber randomization, two-sided).", cum_test$p))
+```
+
+
 # Not by lowering the water table: the root effect on CH4 follows the water table, not plant activity (@fig-gls)
 
 **What it does:** root effect on CH4 (Control - Root-free, sum of the
@@ -1012,7 +1033,7 @@ the water table as a covariate. MODIS GPP vs sap flux is @sfig-modis.
 #| label: make-fig-gls
 # QUESTION: Does the root effect on CH4 follow plant activity or the water table?
 # ANALYSIS: GLS AR1 of 8-day C-R CH4 ~ sap (or MODIS GPP) + water table; lmrob, OLS, Theil-Sen as checks
-# RESULT:   sap alone p = 0.01; with WT only WT remains (WT p = 0.010, sap p = 0.175; GPP p = 0.31, WT p < 0.001)
+# RESULT:   sap alone p = 0.045; with WT only WT remains (WT p = 0.046, sap p = 0.29; GPP p = 0.76, WT p < 0.001)
 # MAKES: fig-gls (a = p4c, sap flux; b = p4b, MODIS GPP). sfig-root-drying c (p4a) is drawn in the sfig-root-drying chunk.
 # Root effect on CH4 = Control - Root-free, treatment medians of the per-chamber sums of the gap-filled
 # hourly CH4 (port_gf) within each MODIS 8-day composite, vs MODIS GPP and vs sap flux (8-day mean of the daily midday sap flux).
@@ -1178,21 +1199,14 @@ Fig_5_main
 #        wt_thr_tbl (make-fig-threshold).
 
 # ---- Soil properties of the OWC Transition soil (Patel et al. 2025, doi:10.1029/2025JG008978) ----
-# Bulk density 0.71 and particle density 2.55 g cm-3 (porosity = 1 - BD/PD); van Genuchten fit of the
-# 0-5 cm rings (Appendix A5): alpha = 0.115 cm-1, n = 1.147, theta_r = 0, theta_s = 0.755. Same values as stbl-water-fluxes.
+# Bulk density 0.71 and particle density 2.55 g cm-3 (porosity = 1 - BD/PD)
 phi <- 1 - 0.71 / 2.55
-vg_a <- 0.115; vg_n <- 1.147; theta_s <- 0.755; theta_r <- 0
 
 # ---- Soil-physics conversions of SWC ----
 # Air-filled porosity eps = phi - SWC; water-filled pore space WFPS = SWC / phi
 # Relative gas diffusivity Dp/D0: Millington & Quirk (1961) eps^(10/3) / phi^2; Moldrup et al. (2000) eps^2.5 / phi
 drel_mq      <- function(swc, ph = phi) pmax(ph - swc, 0)^(10/3) / ph^2
 drel_moldrup <- function(swc, ph = phi) pmax(ph - swc, 0)^2.5 / ph
-psi_vg <- function(swc) {                       # matric suction (cm) from the van Genuchten curve
-  mm <- 1 - 1 / vg_n
-  se <- pmin(pmax((swc - theta_r) / (theta_s - theta_r), 1e-6), 1)
-  (se^(-1 / mm) - 1)^(1 / vg_n) / vg_a
-}
 # SWC at which Dp/D0 = 0.02, the classic aeration limit (Schjonning et al. 2003; Kristensen et al. 2026)
 drel_crit <- 0.02
 swc_crit_mq <- phi - (drel_crit * phi^2)^(3 / 10)
@@ -1264,7 +1278,6 @@ aer_tbl <- tribble(
   "Water-filled pore space (%)", f2(100 * thr / phi, 0), ci_s(function(x) 100 * x / phi, 0), "60% = onset of anaerobiosis (Linn & Doran 1984)",
   "Relative gas diffusivity Dp/D0, Millington-Quirk", f2(drel_mq(thr), 3), ci_s(drel_mq, 3), "classic aeration limit 0.02",
   "Relative gas diffusivity Dp/D0, Moldrup", f2(drel_moldrup(thr), 3), ci_s(drel_moldrup, 3), "classic aeration limit 0.02",
-  "Matric suction, van Genuchten (cm)", f2(psi_vg(thr), 0), ci_s(psi_vg, 0), "OWC Transition retention curve",
   "Soil moisture at Dp/D0 = 0.02, MQ / Moldrup (m3 m-3)", paste(f2(swc_crit_mq), "/", f2(swc_crit_mo)), "", "aeration limit (physics only)",
   "Predicted threshold, diffusion-oxidation model, MQ / Moldrup (m3 m-3)", paste(f2(thr_pred[["MQ"]]), "/", f2(thr_pred[["Moldrup"]])), "",
     "parameters from dry/wet days and redox, not fitted to the switch",
@@ -1289,12 +1302,11 @@ for CH4 uptake.
 
 **What it does:** (1) converts the empirical threshold (SWC =
 `r sprintf("%.2f", thr)`) into soil-physics units with the porosity
-(`r sprintf("%.2f", phi)`, from bulk and particle density) and the van
-Genuchten retention curve of the OWC Transition soil (Patel et al. 2025,
-doi:10.1029/2025JG008978): air-filled porosity (porosity - SWC),
+(`r sprintf("%.2f", phi)`, from bulk and particle density) of the OWC
+Transition soil (Patel et al. 2025, doi:10.1029/2025JG008978): air-filled porosity (porosity - SWC),
 water-filled pore space (SWC / porosity), relative gas diffusivity Dp/D0
-(Millington & Quirk 1961; Moldrup et al. 2000) and matric suction. The
-95% CI of each value is the same conversion of the port-resampling CI of
+(Millington & Quirk 1961; Moldrup et al. 2000). The
+95% CI of each value is the same conversion of the chamber-resampling CI of
 the threshold. (2) Compares it with the classic aeration limit of soil
 physics, Dp/D0 = 0.02 (Schjønning et al. 2003; Kristensen et al. 2026),
 and with the 60% water-filled pore space at which soils turn to
@@ -1303,10 +1315,10 @@ threshold with a simple steady-state diffusion-oxidation model (uptake =
 C_atm sqrt(Ds k), as in Ridgwell et al. 1999 and Curry 2007; production
 in anoxic microsites = P x anoxic fraction, which rises as Dp/D0 falls).
 All parameters come from our own data and none is fitted to the
-source-sink switch: k from uptake on dry port-days (`r nrow(dry)`
-port-days), P from emission on wet port-days (`r nrow(wet)`), and the
+source-sink switch: k from uptake on dry chamber-days (`r nrow(dry)`
+chamber-days), P from emission on wet chamber-days (`r nrow(wet)`), and the
 anoxic-fraction curve from redox at 5 cm paired with the SWC of the same
-port and day (`r nrow(rx)` readings, independent of CH4), all at the
+chamber and day (`r nrow(rx)` readings, independent of CH4), all at the
 median soil temperature (`r sprintf("%.1f", T_ref)` °C). (4) Repeats the
 water table at which each treatment reaches the threshold (Fig. [-@fig-threshold]c).
 
@@ -1337,17 +1349,12 @@ readings are expected to be anoxic at the threshold, i.e. at the switch
 anoxia is not gone but confined to isolated saturated microsites, and
 net uptake starts before the bulk soil is fully aerobic. Control reaches this aeration state at a water table of
 `r sprintf("%.0f", 100 * wt_c$wt_thr)` cm, Root-free only at
-`r sprintf("%.0f", 100 * wt_r$wt_thr)` cm (Fig. [-@fig-threshold]c). The matric suction
-at the threshold (`r sprintf("%.0f", psi_vg(thr))` cm) is much larger
-than the water-table depth at which Control reaches it: the soil at 5 cm
-is far from hydrostatic equilibrium with the water table and is dried
-from above (evaporation and root uptake). This agrees with @stbl-water-fluxes:
+`r sprintf("%.0f", 100 * wt_r$wt_thr)` cm (Fig. [-@fig-threshold]c). This agrees with @stbl-water-fluxes:
 roots dry the soil at about the rate of transpiration, while the water
 table itself is driven by external hydrology.
 
-**Caveats:** Dp/D0 is calculated, not measured; porosity and the
-retention curve come from the OWC Transition soil (Patel et al. 2025),
-not from each port. With porosity 0.65 or 0.80 instead of
+**Caveats:** Dp/D0 is calculated, not measured; porosity comes from the OWC Transition soil (Patel et al. 2025),
+not from each chamber. With porosity 0.65 or 0.80 instead of
 `r sprintf("%.2f", phi)`, the Millington-Quirk Dp/D0 at the threshold
 would be `r sprintf("%.3f", drel_mq(thr, 0.65))` or
 `r sprintf("%.3f", drel_mq(thr, 0.80))`. The 0.02 limit was derived for
@@ -1368,7 +1375,7 @@ interpolation for gaps of up to 23 h, monthly median of that chamber
 for longer gaps). This is the only gap filling in the analysis; it is
 used only where CH4 is summed over time (treatment cumulative = median
 of the 4 chamber cumulatives; 8-day totals = treatment median of the
-chamber sums), in used in Figs [-@fig-gls]a-b, [-@fig-threshold]a and S[-@sfig-chronology]. Gap filling is done in
+chamber sums), in Figs [-@fig-gls]a-b, [-@fig-threshold]a and S[-@sfig-chronology]. Gap filling is done in
 the hidden chunk `analysis-ch4-gapfill`.
 
 ```{r}
@@ -1412,16 +1419,16 @@ Gap filling of the hourly CH4 flux, per chamber.
 
 ```{r}
 #| echo: false
-knitr::kable(gapfill_tbl, caption = sprintf("Hours observed and gap filled per chamber, and total CH4 over the study (Control - Root-free: p = %.3f, port randomization, two-sided).", cum_test$p))
+knitr::kable(gapfill_tbl, caption = sprintf("Hours observed and gap filled per chamber, and total CH4 over the study (Control - Root-free: p = %.3f, chamber randomization, two-sided).", cum_test$p))
 ```
 
 ## Do soil moisture and CH4 flux differ between Control and Root-free chambers in each season? (@sfig-season)
 
 **What it does:** boxplots of the hourly treatment medians (median of
-the 4 ports per hour) per season, for SWC (a) and CH4 (b, zoomed to the
+the 4 chambers per hour) per season, for SWC (a) and CH4 (b, zoomed to the
 boxes); p = paired Wilcoxon test Control vs Root-free on the hours
 measured in both treatments. Note: hours are not independent, so these p
-values are descriptive; the port-level tests are in Figs [-@fig-threshold], [-@fig-gls], S[-@sfig-exposure] and S[-@sfig-root-drying].
+values are descriptive; the chamber-level tests are in Figs [-@fig-threshold], [-@fig-gls], S[-@sfig-exposure] and S[-@sfig-root-drying].
 
 ```{r}
 #| label: make-sfig-season
@@ -1482,16 +1489,16 @@ Soil moisture and CH4 flux per season, Control vs Root-free (paired Wilcoxon).
 
 **What it does:** puts the daily series on one time axis so the reader
 can follow the sequence of events. Panels: (a) daily CH4 (points = daily
-median of the 4 ports, line = 7-day centred mean); (b) daily SWC (median
-of the ports) with the uptake threshold; (c) daily TR water table (grey
+median of the 4 chambers, line = 7-day centred mean); (b) daily SWC (median
+of the chambers) with the uptake threshold; (c) daily TR water table (grey
 = at or below the sensor floor) with the Control water-table threshold;
 (d) daily midday sap flux. The cumulative CH4 curve is Fig. [-@fig-threshold]a and is
-not repeated; its peak dates are used here. The vertical lines mark
+not repeated. The vertical lines mark
 (blue dot-dash) the last water-table high in June before the fall,
 (black dashed) the first day after that with the water table below the
 Control water-table threshold (water table at which Control SWC reaches
-the SWC threshold, Fig. [-@fig-threshold]c, \~ -14 cm), and (grey dot-dash) the peak of
-the cumulative CH4 balance of each treatment (source -\> sink switch).
+the SWC threshold, Fig. [-@fig-threshold]c, \~ -13 cm), and (grey dot-dash) the first day,
+from June on, that the 7-day mean CH4 of each treatment is a sink (below -MDF, -0.1 nmol m-2 s-1).
 The table below the figure gives these dates plus the day sap flux first
 reaches half of its summer level (50% of its 90th percentile) and the
 first day SWC is below the threshold in each treatment. The dates come
@@ -1502,13 +1509,12 @@ from the code; the sequence below is our reading of them:
     treatments emit CH4.
 2.  **Early June, water table starts to fall** (blue line) while sap
     flux is already high, but SWC is still above the threshold.
-3.  **Water table crosses \~ -14 cm** (black line): Control SWC drops
-    below the threshold (0.47) at the same time, Control CH4 turns
-    negative and its cumulative balance peaks and switches from source
-    to sink.
-4.  **Root-free:** SWC stays above the threshold; the cumulative balance
-    only flattens in late July, when the water table sits at the sensor
-    floor, and stays positive.
+3.  **Water table crosses \~ -13 cm** (black line): Control SWC drops
+    below the threshold (0.47) at the same time and Control CH4 turns
+    into a sink.
+4.  **Root-free:** SWC stays above the threshold; its CH4 becomes a sink
+    only later, when the water table sits at the sensor floor, and its
+    cumulative balance stays positive.
 
 This figure shows the timing only; it does not show whether the water
 table falls because of transpiration. That is tested in @sfig-wt-daily (daily
@@ -1518,7 +1524,7 @@ scale) and S7 (seasonal scale).
 #| label: make-sfig-chronology
 # QUESTION: When does each treatment switch from CH4 source to sink, relative to sap flux, water table and SWC?
 # ANALYSIS: daily series on one time axis with event dates (stbl-chronology)
-# RESULT:   Control switches when WT crosses ~ -14 cm; Root-free about one month later (end of July)
+# RESULT:   Control switches when WT crosses ~ -13 cm; Root-free later (date in the chronology table)
 # MAKES: sfig-chronology and the chronology table. Also makes wt_d, trt_series, wt_thr_cm and wt_drop (used only here).
 # NEEDS: ch4_gf (analysis-ch4-gapfill), port_daily, wells_daily, sap_daily, thr (analysis-uptake-threshold), wt_thr (fig-threshold chunk).
 xlims     <- range(as_date(ch4_gf$datetime))
@@ -1541,7 +1547,9 @@ wt_d  <- wells_daily %>%
 sap_d <- sap_daily %>% filter(DATE >= xlims[1], DATE <= xlims[2])
 
 # ---- Event dates ----
-peak <- cum_d %>% group_by(Treat) %>% slice_max(cum_g_m2, n = 1, with_ties = FALSE) %>% ungroup()  # source -> sink
+peak <- trt_series %>%                                              # source -> sink: first day (from June) the
+  filter(DATE >= as.Date("2024-06-01"), fch4_7d < -mdf) %>%          # 7-day mean CH4 is a sink (< -MDF)
+  group_by(Treat) %>% slice_min(DATE, n = 1, with_ties = FALSE) %>% ungroup()
 peak_C      <- peak$DATE[peak$Treat == "Control"]
 wt_drop     <- wt_d %>% filter(DATE >= as.Date("2024-06-01"), DATE <= peak_C) %>%
   slice_max(wt_cm, n = 1, with_ties = FALSE) %>% pull(DATE)                        # last WT high before the fall
@@ -1554,7 +1562,7 @@ chronology <- bind_rows(
   tibble(event = "Water table starts to fall", DATE = wt_drop),
   tibble(event = sprintf("Water table crosses %.0f cm (Control threshold)", wt_thr_cm), DATE = wt_thr_date),
   tibble(event = paste("SWC first below", round(thr, 2), "-", swc_cross$Treat), DATE = swc_cross$DATE),
-  tibble(event = paste("Cumulative CH4 peak (source -> sink) -", peak$Treat), DATE = peak$DATE)) %>%
+  tibble(event = paste("CH4 sink starts (7-day mean < -MDF) -", peak$Treat), DATE = peak$DATE)) %>%
   arrange(DATE)
 
 # Vertical lines drawn in every panel
@@ -1571,12 +1579,12 @@ v_layers <- list(
   theme(panel.grid = element_blank()))
 
 # a) daily CH4 flux (points = daily treatment median, line = 7-day mean), with the event labels
-# (the cumulative CH4 curve is fig-threshold a; only its peak dates are used here)
+# (the cumulative CH4 curve is fig-threshold a and is not repeated here)
 lab_ev <- tibble(DATE  = c(wt_drop, peak$DATE),
                  y     = c(3.6, 2.6, 1.6)[seq_len(1 + nrow(peak))],
                  hjust = c(1.05, -0.05, -0.05)[seq_len(1 + nrow(peak))],
                  colour = c("steelblue", "grey30", "grey30")[seq_len(1 + nrow(peak))],
-                 label = c("Water table\nstarts to fall", paste0("Cumulative CH4\npeak, ", peak$Treat)))
+                 label = c("Water table\nstarts to fall", paste0("CH4 sink\nstarts, ", peak$Treat)))
 pS3a <- ggplot(trt_series, aes(DATE, colour = Treat)) +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "darkgray") +
   geom_point(aes(y = fch4), size = 0.6, alpha = 0.5) +
@@ -1691,12 +1699,12 @@ Competing pathways: a) ΔAIC of the nine competing pathways (Akaike weight in th
 
 ## Does CH4 respond to SWC in the same way in both treatments? (@sfig-ch4-swc)
 
-**What it does:** daily CH4 vs SWC (all days); same per-port slope test
+**What it does:** daily CH4 vs SWC (all days); same per-chamber slope test
 as the SWC \~ water table coupling of Fig. [-@fig-threshold]c, two-sided. Points = all
-port-days, lines = linear fit per treatment on them; p = Control -
-Root-free of the per-port CH4 \~ SWC slopes (port randomization). A
+chamber-days, lines = linear fit per treatment on them; p = Control -
+Root-free of the per-chamber CH4 \~ SWC slopes (chamber randomization). A
 similar slope means roots act on CH4 through SWC; it justifies pooling
-the ports for the threshold in Fig. [-@fig-threshold]b. (CH4 vs water table is Fig. S[-@sfig-exposure]c
+the chambers for the threshold in Fig. [-@fig-threshold]b. (CH4 vs water table is Fig. S[-@sfig-exposure]c
 and is not repeated here.)
 
 ```{r}
@@ -1731,55 +1739,55 @@ CH4 vs SWC per treatment.
 ## How often is the soil below the uptake threshold, does that explain the root effect, and at what water table does CH4 cross zero? (@sfig-exposure)
 
 **What it does:** (a) % of
-days each port spends below the SWC uptake threshold of Fig. [-@fig-threshold]b (how
+days each chamber spends below the SWC uptake threshold of Fig. [-@fig-threshold]b (how
 often the soil is dry enough for uptake, the "exposure" behind b);
-p = port randomization, one-sided (Control more days below).
+p = chamber randomization, one-sided (Control more days below).
 
 (b) **Exposure or response?** Do roots increase CH4 uptake because they
     keep the soil drier, or because the soil responds differently to the
     same moisture? One common CH4 \~ SWC curve (GAM, CH4 \~ s(SWC)) was
-    fitted to the daily data of all 8 ports. For each port, this curve
-    was applied to the port's own SWC record to obtain its **exposure**:
-    the CH4 flux the port would be expected to have based on its soil
+    fitted to the daily data of all 8 chambers. For each chamber, this curve
+    was applied to the chamber's own SWC record to obtain its **exposure**:
+    the CH4 flux the chamber would be expected to have based on its soil
     moisture alone. The **response** is the observed CH4 minus this
-    prediction, i.e. how far each port deviates from the common curve at
+    prediction, i.e. how far each chamber deviates from the common curve at
     the same soil moisture. Observed = exposure + response for every
-    port. Each point is one port, the bar is the treatment mean, and
-    Control and Root-free are compared for each part by port
-    randomization (all 70 assignments of 4 of the 8 ports; two-sided).
+    chamber. Each point is one chamber, the bar is the treatment mean, and
+    Control and Root-free are compared for each part by chamber
+    randomization (all 70 assignments of 4 of the 8 chambers; two-sided).
     How to read it: if roots acted through soil moisture, Control and
     Root-free differ in the exposure panel and not in the response
-    panel. **Result:** the observed mean CH4 per port was lower in
+    panel. **Result:** the observed mean CH4 per chamber was lower in
     Control than in Root-free, but this total difference was not
-    significant at the port level (p = 0.086). Splitting it, the
+    significant at the chamber level (p = 0.086). Splitting it, the
     treatment difference was explained by exposure (p = 0.029) and not
     by response (p = 0.71). Roots did not change how CH4 responds to
     soil moisture; they changed how much of the time the soil was dry
-    enough to take up CH4 (Control ports spent more days below the
+    enough to take up CH4 (Control chambers spent more days below the
     threshold, a).
 
-(c) Daily CH4 vs the TR water table on all port-days
+(c) Daily CH4 vs the TR water table on all chamber-days
 with the water table measured, with a linear CH4 \~ water table fit per
-treatment; p = per-port CH4 \~ water table slopes compared with the port
+treatment; p = per-chamber CH4 \~ water table slopes compared with the chamber
 randomization (two-sided). The dashed vertical line of each treatment
 (its colour) is the water table where that treatment's line crosses
 zero, i.e. the depth below which the soil is a CH4 sink; its 95% CI
-(resampling whole ports within treatment) is in the table below and not
+(resampling whole chambers within treatment) is in the table below and not
 drawn. The dotted part of each line is its extrapolation below the
 lowest measured water table, down to the crossing; grey area = below the
 water-table sensor. If a slope is \~0, the subtitle says "no crossing
 within the measured range". This is a different threshold from Fig. [-@fig-threshold]c
 (water table at which SWC reaches the SWC threshold). The CH4 \~ water
-table zero crossing (Control about -23 cm, Root-free about -71 cm,
+table zero crossing (Control about -22 cm, Root-free about -50 cm,
 extrapolated) is a direct estimate, independent of
-the SWC threshold, and agrees in direction with Fig. [-@fig-threshold]c (-14 / -57 cm):
+the SWC threshold, and agrees in direction with Fig. [-@fig-threshold]c (-13 / -55 cm):
 with roots the soil becomes a sink at a shallower water table.
 
 ```{r}
 #| label: make-sfig-exposure
 # QUESTION: How often is the soil below the threshold, and at what WT does CH4 cross zero?
 # ANALYSIS: % of days below the SWC threshold per port (port randomization); zero crossing of CH4 ~ WT per treatment (port bootstrap CI)
-# RESULT:   Control more days below the threshold; CH4 crosses zero at ~ -23 cm in Control vs ~ -71 cm in Root-free
+# RESULT:   Control more days below the threshold; CH4 crosses zero at ~ -22 cm in Control vs ~ -50 cm in Root-free
 # MAKES: sfig-exposure (c = pS2b made here; a = pS2a, b = p5b from analysis-uptake-threshold) and the zero-crossing table (x0_tbl).
 # NEEDS: pS2a (analysis-uptake-threshold), port_daily, port_slopes, wt_lab (analysis-root-effect-swc).
 # ---- sfig-exposure c. CH4 vs TR water table per treatment, with the zero crossings ----
@@ -1827,7 +1835,7 @@ pS2b <- ggplot(d_wt, aes(TR * 100, fch4, colour = Treat, fill = Treat)) +
   scale_fill_manual(values = treatment_colors, guide = "none") +
   guides(colour = "none") +
   labs(x = wt_lab, y = ch4_lab,
-       subtitle = sprintf("Sink below WT: Control %s,\nRoot-free %s\nC - R slope = %.2f per m, p = %.3f (port slopes)",
+       subtitle = sprintf("Sink below WT: Control %s,\nRoot-free %s\nC - R slope = %.2f per m, p = %.3f (chamber slopes)",
                           x0_tbl$label[1], x0_tbl$label[2], test_ch4_wt$diff_C_minus_R, test_ch4_wt$p))
 
 pS2b <- pS2b + coord_cartesian(xlim = c(x_left, NA), ylim = c(-4, 6.5))
@@ -1856,22 +1864,22 @@ Exposure and zero crossing: a) days below the SWC uptake threshold per chamber; 
 ## Roots dry the surface soil, only in the growing season and only where they are (@sfig-root-drying)
 
 **What it does:** (a-b) made in the hidden chunk
-`analysis-root-effect-swc`. (a) mean daily SWC change per port on
+`analysis-root-effect-swc`. (a) mean daily SWC change per chamber on
 rain-free days (\< 1 mm today and yesterday), leaf-off vs leaf-on; p =
 leaf-off Control - Root-free (two-sided), the upper bound of any
 trenching (disturbance) artefact. (b) leaf-on minus leaf-off drying per
-port (difference in differences); p one-sided (Control dries more in
+chamber (difference in differences); p one-sided (Control dries more in
 leaf-on); mm d-1 assumes the 5 cm sensor represents a 10 cm layer. The
 magnitude over 0-40 cm is in @stbl-water-fluxes. (c) does the SWC difference
 reflect transpiration? Made in the hidden chunk
-`analysis-swc-tracks-sap`. For each port, a linear regression of the
+`analysis-swc-tracks-sap`. For each chamber, a linear regression of the
 daily SWC change (today minus yesterday, consecutive days only) on sap
 flux (mean of the daily midday sap flux of the 3 previous days), with
 rain of the day and SWC of the previous day as covariates; all four
-variables are standardised (z-scores) within each port, so the
+variables are standardised (z-scores) within each chamber, so the
 coefficient is in SD units. Each point is the sap flux coefficient of
-one port; bar = treatment mean; Control - Root-free tested with the
-70-assignment port randomization (two-sided). The coupling of SWC to the
+one chamber; bar = treatment mean; Control - Root-free tested with the
+70-assignment chamber randomization (two-sided). The coupling of SWC to the
 water table (SWC \~ water table per treatment) is Fig. [-@fig-threshold]c and is not
 repeated here.
 
@@ -2426,7 +2434,7 @@ flux, using measured inputs where we have them:
   oaks, so E is a **lower bound** of the transpiration of the plot
   (shrubs such as the shrub rose are not included).
 - **Soil drying over 0-40 cm (Control)** = mean daily SWC change on
-  rain-free days, leaf-on and leaf-off, from the port sensors of the
+  rain-free days, leaf-on and leaf-off, from the chamber sensors of the
   Control plots (5 cm, layer 0-7.5 cm) and the TEROS sensors in rooted
   forest of the same plot outside the trenched area (4 at 10 cm, layer
   7.5-20 cm; 2 at 30 cm, layer 20-40 cm), times the layer thickness. The
@@ -2762,11 +2770,11 @@ bind_rows(tibble(proxy = "GPP", DATE = as.numeric(d_diff$DATE), fitted = fitted(
   theme(panel.grid = element_blank())
 ```
 
-**SWC ≈ 0.23 band (Figs [-@fig-threshold]b, [-@fig-threshold]c).** Which port has the flat band of daily
-SWC near 0.23 across the whole water-table range? It was port 6
+**SWC ≈ 0.23 band (Figs [-@fig-threshold]b, [-@fig-threshold]c).** Which chamber has the flat band of daily
+SWC near 0.23 across the whole water-table range? It was chamber 6
 (Root-free), stuck from 20 Nov 2024 to 14 Jan 2025; those dates are now
 removed (`swc_stuck`, see the data note at the top). The table below is
-computed after the filter, so port 6 should no longer show a long run
+computed after the filter, so chamber 6 should no longer show a long run
 near 0.23.
 
 ```{r}
@@ -2791,3 +2799,4 @@ swc_band <- port_daily %>%
             .groups = "drop")
 knitr::kable(swc_band, digits = 3, caption = "Check (not in the paper): SWC near 0.23, days per chamber and longest flat run")
 ```
+
